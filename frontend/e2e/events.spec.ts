@@ -192,7 +192,7 @@ for(const locale of ["de","en"] as const) {
     await page.goto(`/${locale}/contacts`);
     await page.getByLabel(t.username,{exact:true}).fill(`guest_${locale}_${suffix}`);
     await page.getByRole("button",{name:t.search,exact:true}).click();
-    await page.getByRole("button",{name:t.choose,exact:true}).click();
+    await page.locator(".search-result").filter({hasText:`@guest_${locale}_${suffix}`}).getByRole("button",{name:t.choose,exact:true}).click();
     const label=`Private label ${suffix}`,note=`Private note ${suffix}`;
     await page.getByLabel(t.contactLabel,{exact:true}).fill(label);
     await page.getByLabel(t.note,{exact:true}).fill(note);
