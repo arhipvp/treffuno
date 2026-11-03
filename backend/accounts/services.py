@@ -23,6 +23,18 @@ from .models import Account, AccountAudit, AuthToken, EmailDelivery, LoginSessio
 RESERVED_NAMES = {"admin", "staff", "support", "treffuno", "api", "auth", "account", "root", "system"}
 
 
+def end_session(request):
+    from django.contrib.auth import logout
+
+    from events.models import GuestBrowser
+
+    GuestBrowser.objects.filter(
+        digest=token_digest(request.COOKIES.get(settings.GUEST_COOKIE_NAME, ""))
+    ).delete()
+    request.clear_guest_browser = True
+    logout(request)
+
+
 def connection():
     return redis.Redis.from_url(settings.VALKEY_URL, socket_timeout=2, socket_connect_timeout=2)
 

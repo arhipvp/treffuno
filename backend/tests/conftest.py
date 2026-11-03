@@ -11,6 +11,12 @@ PASSWORD = "River!Forest#Purple82"
 
 
 @pytest.fixture(autouse=True)
+def isolated_event_outbox(monkeypatch):
+    # Domain tests use SQL assertions; actual queue delivery is checked by smoke_events/E2E.
+    monkeypatch.setattr("events.tasks.maintain_events.delay", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def isolated_limits(settings):
     settings.APP_ENV = "test"
     client = connection()

@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "accounts",
+    "events",
 ]
 MIDDLEWARE = [
     "accounts.middleware.RequestIdMiddleware",
@@ -38,7 +39,11 @@ MIDDLEWARE = [
 ]
 AUTH_USER_MODEL = "accounts.Account"
 AUTHENTICATION_BACKENDS = ["accounts.auth.EmailBackend"]
-SESSION_COOKIE_NAME = "treffuno_session"
+COOKIE_PREFIX = "treffuno_test" if APP_ENV == "test" else "treffuno"
+SESSION_COOKIE_NAME = COOKIE_PREFIX + "_session"
+CSRF_COOKIE_NAME = "treffuno_test_csrf" if APP_ENV == "test" else "csrftoken"
+SIGNUP_COOKIE_NAME = COOKIE_PREFIX + "_signup"
+GUEST_COOKIE_NAME = COOKIE_PREFIX + "_guest"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = not LOCAL
 SESSION_COOKIE_SAMESITE = "Lax"
@@ -82,6 +87,7 @@ CELERY_RESULT_SERIALIZER = "json"
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TASK_IGNORE_RESULT = True
 CELERY_BEAT_SCHEDULE = {
+    "event-maintenance": {"task": "events.tasks.maintain_events", "schedule": 60.0},
     "deliver-auth-mail": {"task": "accounts.tasks.deliver_pending", "schedule": 5.0},
     "cleanup-auth": {"task": "accounts.tasks.cleanup_auth", "schedule": 3600.0},
 }
@@ -125,11 +131,14 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Treffuno API",
-    "VERSION": "0.1.0",
-    "DESCRIPTION": "Implemented S01 account API. Event functionality is not implemented.",
+    "VERSION": "0.2.0",
+    "DESCRIPTION": (
+        "Implemented S01 account and S02 private event/access API. Later product stages remain planned."
+    ),
     "OAS_VERSION": "3.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {"DstFoldEnum": [(0, 0), (1, 1)], "EventRoleEnum": ["coorganizer", "participant"]},
 }
 LANGUAGE_CODE = "de"
 TIME_ZONE = "UTC"

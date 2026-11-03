@@ -1,5 +1,5 @@
 from django.http import JsonResponse
-from django.urls import path
+from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 
 from accounts import views as v
@@ -7,6 +7,7 @@ from accounts.health import live, ready
 from accounts.http import error_body
 
 urlpatterns = [
+    path("api/v1/", include("events.urls")),
     path("health/live/", live),
     path("health/ready/", ready),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),

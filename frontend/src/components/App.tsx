@@ -5,9 +5,11 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, type Account, type Session } from "@/lib/api";
 import { copy, type Locale } from "@/lib/i18n";
 import { clearToken, useToken } from "@/lib/token";
+import { localReturn } from "@/lib/safe";
+import EventsWorkspace from "./EventsWorkspace";
 
 type Fields=Record<string,string>;
-export default function App({locale,path}:{locale:Locale;path:string}) {
+export default function App({locale,path,returnTo}:{locale:Locale;path:string;returnTo?:string}) {
   const t=copy[locale],router=useRouter();
   const [account,setAccount]=useState<Account|null>(null);
   const [loaded,setLoaded]=useState(false);
@@ -21,9 +23,9 @@ export default function App({locale,path}:{locale:Locale;path:string}) {
   const [needsPassword,setNeedsPassword]=useState(false);
   const [sessions,setSessions]=useState<Session[]>([]);
   const [nextCursor,setNextCursor]=useState<string|null>(null);
-  const token=useToken(locale+"/"+path);
+  const token=useToken(path);
   const url=(p:string)=>"/"+locale+(p?"/"+p:"");
-  const protectedPage=path==="account"||path==="account/sessions"||path==="events";
+  const protectedPage=path==="account"||path==="account/sessions"||path.startsWith("events")||path==="contacts";
   useEffect(()=>{
     let alive=true;
     api<Account>("/me").then(r=>{if(alive){setAccount(r.data);setEtag(r.etag);}})
@@ -81,13 +83,16 @@ export default function App({locale,path}:{locale:Locale;path:string}) {
   function heading(title:string,intro:string){return <div className="page-heading"><span className="eyebrow">TREFFUNO</span><h1>{title}</h1><p>{intro}</p></div>;}
   function panel(title:string,intro:string,children:ReactNode){return <section className="form-page">{heading(title,intro)}<div className="panel">{children}</div></section>;}
   const other=locale==="de"?"en":"de";
-  const otherHref="/"+other+(path?"/"+path:"")+(token?"#token="+encodeURIComponent(token):"");
+  const destination=localReturn(returnTo??"",url("events"));
+  const query=returnTo?"?return_to="+encodeURIComponent(destination):"";
+  const otherPath="/"+other+(path?"/"+path:"")+query;
+  const otherHref=otherPath+(token?"#token="+encodeURIComponent(token):"");
   let content:ReactNode;
   if(protectedPage&&!loaded) content=<section className="form-page"><p role="status">{t.loading}</p></section>;
   else if(protectedPage&&connectionError&&!account) content=panel(t.network,"",<button className="button" onClick={()=>window.location.reload()}>{t.retry}</button>);
   else if(protectedPage&&!account) content=panel(t.signedOut,t.signedOutIntro,<Link className="button primary" href={url("auth/login")}>{t.login}</Link>);
   else if(path==="auth/register") content=panel(t.registerTitle,t.registerIntro,
-    sent?<>{notice()}<h2>{t.checkInbox}</h2><p>{t.privacyNote}</p><Link className="text-link" href={url("auth/login")}>{t.backLogin} →</Link></>:
+    sent?<>{notice()}<h2>{t.checkInbox}</h2><p>{t.privacyNote}</p><Link className="text-link" href={url("auth/login")+query}>{t.backLogin} →</Link></>:
     <form onSubmit={e=>submit(e,async fd=>{
       if(value(fd,"password")!==value(fd,"confirmation")){setBad(true);setMessage(t.mismatch);return;}
       await api("/auth/register",{method:"POST",body:{email:value(fd,"email"),password:value(fd,"password"),
@@ -104,7 +109,7 @@ export default function App({locale,path}:{locale:Locale;path:string}) {
     </form>);
   else if(path==="auth/login") content=panel(t.loginTitle,t.loginIntro,<form onSubmit={e=>submit(e,async fd=>{
     const r=await api<Account>("/auth/login",{method:"POST",body:{email:value(fd,"email"),password:value(fd,"password")}});
-    setAccount(r.data);router.push(url("events"));
+    setAccount(r.data);router.push(destination);
   })}>
     {field("email",t.email,{type:"email",auto:"username",max:254})}
     {field("password",t.password,{type:"password",auto:"current-password",max:128})}
@@ -172,7 +177,8 @@ export default function App({locale,path}:{locale:Locale;path:string}) {
         setSessions(items=>[...items,...r.data.items]);setNextCursor(r.data.next_cursor);
       })}>{locale==="de"?"Weitere laden":"Load more"}</button>}
       <Link className="text-link" href={url("account")}>← {t.account}</Link></div></section>;
-  else if(path==="events"&&account) content=<section className="account-page">
+  else if((path.startsWith("events")||path==="contacts")&&account?.email_verified||path.startsWith("i/")||path.startsWith("join/")) content=<EventsWorkspace locale={locale} path={path} account={account} token={token}/>;
+  else if((path.startsWith("events")||path==="contacts")&&account) content=<section className="account-page">
     {heading(t.welcome+", "+account.display_name+".",t.dashboardIntro)}
     {!account.email_verified&&<div className="notice warning"><p>{t.verifyPending}</p>
       <button className="button secondary" disabled={pending} onClick={()=>void perform(async()=>{
@@ -197,12 +203,14 @@ export default function App({locale,path}:{locale:Locale;path:string}) {
         <Link className="nav-help" href={url("help")}>{t.help}</Link>
         <Link className="language" href={otherHref} lang={other} onClick={e=>{
           const dirty=Array.from(document.querySelectorAll<HTMLInputElement>("form input")).some(input=>input.type!=="checkbox"&&input.value!==input.defaultValue);
-          if(dirty&&!window.confirm(t.discard))e.preventDefault();
+          if(dirty&&!window.confirm(t.discard)){e.preventDefault();return;}
+          if(token&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.button===0){e.preventDefault();router.push(otherPath);}
         }}>{other.toUpperCase()}</Link>
         {account?<><Link href={url("account")} className="nav-account">{t.account}</Link><button className="nav-logout" disabled={pending} onClick={()=>void perform(async()=>{
           await api("/auth/logout",{method:"POST",body:{}});setAccount(null);router.push(url(""));
         })}>{t.logout}</button></>:<Link className="button nav-button" href={url("auth/login")}>{t.login}</Link>}
       </nav></header>
+    {account?.email_verified&&<nav className="workspace-nav" aria-label={locale==="de"?"Persönlicher Bereich":"Personal space"}><Link href={url("events")}>{t.events}</Link><Link href={url("contacts")}>{locale==="de"?"Kontakte":"Contacts"}</Link></nav>}
     <main id="main">{content}</main><footer><Link className="footer-brand" href={url("")}>treffuno.</Link><p>{t.footer}</p><Link href={url("help")}>{t.help}</Link></footer></>;
 }
 function Example({locale,compact=false}:{locale:Locale;compact?:boolean}) {

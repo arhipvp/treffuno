@@ -6,16 +6,13 @@ export class ApiError extends Error {
     super(code);
   }
 }
-export async function api<T>(path: string, options: {method?:string; body?:unknown; etag?:string; key?:string} = {}) {
+export async function api<T>(path: string, options: {method?:string; body?:unknown; etag?:string; key?:string; headers?:Record<string,string>} = {}) {
   const method=options.method ?? "GET";
-  const headers: Record<string,string>={Accept:"application/json"};
+  const headers: Record<string,string>={Accept:"application/json",...options.headers};
   if(method!=="GET") {
-    let csrf=document.cookie.split("; ").find(v=>v.startsWith("csrftoken="))?.slice(10);
-    if(!csrf) {
-      const r=await fetch("/api/v1/auth/csrf",{credentials:"same-origin",cache:"no-store"});
-      if(!r.ok) throw new ApiError("DEPENDENCY_UNAVAILABLE",r.status);
-      csrf=(await r.json()).csrf_token;
-    }
+    const r=await fetch("/api/v1/auth/csrf",{credentials:"same-origin",cache:"no-store"});
+    if(!r.ok) throw new ApiError("DEPENDENCY_UNAVAILABLE",r.status);
+    const csrf=(await r.json()).csrf_token as string;
     headers["X-CSRFToken"]=csrf ?? "";
     headers["Content-Type"]="application/json";
     if(options.key) headers["Idempotency-Key"]=options.key;

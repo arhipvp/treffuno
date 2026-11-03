@@ -10,7 +10,7 @@ export function useToken(key:string) {
       const token=fragmentToken(window.location.hash);
       if(token) {
         values.set(key,token);
-        window.history.replaceState(null,"",window.location.pathname+window.location.search);
+        window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);
         listeners.forEach(fn=>fn());
       }
     };

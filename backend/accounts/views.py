@@ -5,7 +5,7 @@ import uuid
 from datetime import timedelta
 
 from django.conf import settings
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login
 from django.contrib.sessions.models import Session as DjangoSession
 from django.core import signing
 from django.db import IntegrityError, transaction
@@ -39,6 +39,9 @@ from .services import (
     require_user,
     require_version,
     revoke_sessions,
+)
+from .services import (
+    end_session as logout,
 )
 
 ERRORS = {
@@ -133,7 +136,7 @@ class RegisterView(BaseView):
                 raise DomainError("NICKNAME_UNAVAILABLE", 422) from None
         response = ack(202)
         response.set_cookie(
-            "treffuno_signup",
+            settings.SIGNUP_COOKIE_NAME,
             proof,
             max_age=86400,
             httponly=True,
@@ -159,7 +162,7 @@ class VerifyView(BaseView):
             proof = AuthToken.objects.filter(
                 account=user,
                 purpose="signup_proof",
-                digest=token_digest(request.COOKIES.get("treffuno_signup", "")),
+                digest=token_digest(request.COOKIES.get(settings.SIGNUP_COOKIE_NAME, "")),
                 used_at__isnull=True,
                 expires_at__gt=timezone.now(),
             ).first()
@@ -188,7 +191,7 @@ class VerifyView(BaseView):
                 proof.save(update_fields=["used_at"])
             audit(user, "account.email_verified", token.id)
         response = ack()
-        response.delete_cookie("treffuno_signup", path="/api/v1/auth/verify-email", samesite="Lax")
+        response.delete_cookie(settings.SIGNUP_COOKIE_NAME, path="/api/v1/auth/verify-email", samesite="Lax")
         return response
 
 
@@ -479,7 +482,9 @@ class SearchView(BaseView):
         nickname = request.query_params.get("nickname", "").casefold()
         if not re.fullmatch(r"[a-z0-9_]{3,30}", nickname):
             raise DomainError("VALIDATION_ERROR", 422, [{"field": "nickname", "code": "invalid"}])
-        rows = Account.objects.filter(
+        from events.services import visible_accounts
+
+        rows = visible_accounts(user).filter(
             nickname=nickname,
             discoverable=True,
             email_verified_at__isnull=False,

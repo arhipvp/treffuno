@@ -1,4 +1,4 @@
-"""Full S01 verification. Does not touch neighboring projects or external services."""
+"""Full S01/S02 verification. Isolated synthetic data and loopback services."""
 import argparse
 import os
 import re
@@ -25,7 +25,8 @@ def main():
     args = parser.parse_args()
     run(sys.executable, ROOT / "ops/safeguards.py")
     if not args.skip_build:
-        compose(True, "build", "backend", "frontend")
+        compose(True, "build", "backend")
+        compose(True, "build", "frontend")
         run("docker", "build", "--target", "development", "-f", "frontend/Dockerfile",
             "-t", "treffuno-frontend:development", ".")
         run("docker", "build", "--target", "runtime", "-f", "backend/Dockerfile",
@@ -36,7 +37,10 @@ def main():
     backend("python", "manage.py", "check")
     backend("python", "manage.py", "makemigrations", "--check", "--dry-run")
     backend("pytest", "-q")
-    compose(True, "run", "--rm", "--no-deps", "-v", f"{ROOT / 'docs/api'}:/contract:ro",
+    # Canonical contract describes the development cookie name. The test app has
+    # an intentionally different cookie prefix to isolate browsers on localhost.
+    compose(True, "run", "--rm", "--no-deps", "-e", "APP_ENV=development",
+            "-v", f"{ROOT / 'docs/api'}:/contract:ro",
             "backend", "sh", "-c",
             "uv run --no-sync python manage.py spectacular --file /tmp/openapi.yaml --validate "
             "--fail-on-warn && cmp /tmp/openapi.yaml /contract/openapi.yaml")
@@ -55,6 +59,7 @@ def main():
         "if(fs.existsSync('/app/'+n))process.exit(1)")
     up(True, build=False)
     backend("python", "manage.py", "smoke_services")
+    backend("python", "manage.py", "smoke_events")
     if not args.skip_browser:
         npm = "npm.cmd" if os.name == "nt" else "npm"
         run(npm, "ci", "--no-audit", "--no-fund", cwd=ROOT / "frontend")
@@ -74,7 +79,10 @@ def main():
         backend("python", "manage.py", "shell", "-c",
                 "from accounts.models import Account; "
                 "assert Account.objects.filter(display_name='S01 persistence marker').exists()")
-    print("S01 checks passed. Test environment remains on loopback port 18090.", flush=True)
+        backend("python", "manage.py", "shell", "-c",
+                "from events.models import Event; "
+                "assert Event.objects.filter(title__startswith='S02 ').exists()")
+    print("S01/S02 checks passed. Test environment remains on loopback port 18090.", flush=True)
 
 
 if __name__ == "__main__":
