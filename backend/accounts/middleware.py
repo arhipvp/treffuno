@@ -1,12 +1,13 @@
 import uuid
 from datetime import timedelta
 
-from django.contrib.auth import logout
+from django.conf import settings
 from django.db import OperationalError
 from django.http import JsonResponse
 from django.utils import timezone
 
 from .http import error_body
+from .services import end_session as logout
 
 
 class RequestIdMiddleware:
@@ -16,6 +17,8 @@ class RequestIdMiddleware:
     def __call__(self, request):
         request.request_id = str(uuid.uuid4())
         response = self.get_response(request)
+        if getattr(request, "clear_guest_browser", False):
+            response.delete_cookie(settings.GUEST_COOKIE_NAME, path="/api/v1/", samesite="Lax")
         response["X-Request-Id"] = request.request_id
         response["Cache-Control"] = "private, no-store"
         response["Referrer-Policy"] = "no-referrer"

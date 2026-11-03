@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 import redis
 from conftest import PASSWORD, headers
+from django.conf import settings as django_settings
 from django.contrib.sessions.models import Session
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -84,7 +85,7 @@ def test_register_duplicate_is_generic_and_does_not_overwrite(client):
     user.refresh_from_db()
     assert user.nickname == "new_person" and user.check_password(PASSWORD)
     assert EmailDelivery.objects.count() == 1
-    assert first.cookies["treffuno_signup"]["httponly"]
+    assert first.cookies[django_settings.SIGNUP_COOKIE_NAME]["httponly"]
 
 
 @pytest.mark.parametrize(
@@ -108,7 +109,7 @@ def test_csrf_and_origin_on_anonymous_login(settings):
     body = {"email": "absent@example.invalid", "password": PASSWORD}
     assert client.post("/api/v1/auth/login", body, format="json").status_code == 403
     assert client.get("/api/v1/auth/csrf").status_code == 200
-    csrf = client.cookies["csrftoken"].value
+    csrf = client.cookies[settings.CSRF_COOKIE_NAME].value
     assert (
         client.post(
             "/api/v1/auth/login",
@@ -251,10 +252,10 @@ def test_logout_and_own_session_revoke(logged, user):
 
 
 def test_repeated_login_rotates_and_revokes_previous_session(logged, user):
-    previous = logged.cookies["treffuno_session"].value
+    previous = logged.cookies[django_settings.SESSION_COOKIE_NAME].value
     response = logged.post("/api/v1/auth/login", {"email": user.email, "password": PASSWORD}, format="json")
     assert response.status_code == 200
-    assert logged.cookies["treffuno_session"].value != previous
+    assert logged.cookies[django_settings.SESSION_COOKIE_NAME].value != previous
     assert LoginSession.objects.get(session_key=previous).revoked_at
     assert len(logged.get("/api/v1/me/sessions").json()["items"]) == 1
 
@@ -409,6 +410,6 @@ def test_cleanup_deletes_idle_django_session(logged, user):
 def test_health_and_no_future_api(client):
     assert client.get("/health/live/").status_code == 200
     assert client.get("/health/ready/").status_code == 200
-    response = client.get("/api/v1/events")
+    response = client.get("/api/v1/series")
     assert response.status_code == 404
     assert response["Cache-Control"] == "private, no-store"

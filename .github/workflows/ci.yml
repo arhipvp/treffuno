@@ -1,4 +1,4 @@
-name: S01 checks
+name: S01 and S02 checks
 on:
   push:
     branches: [main, 'codex/**']
@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: s01-${{ github.workflow }}-${{ github.ref }}
+  group: treffuno-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:

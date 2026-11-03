@@ -9,8 +9,12 @@ export async function generateMetadata({params}:{params:Promise<{locale:string;p
   const title=route==="auth/register"?t.start:route==="auth/login"?t.login:route==="account"?t.account:route==="help"?t.help:"Treffuno";
   return {title,description:t.tagline};
 }
-export default async function Page({params}:{params:Promise<{locale:string;path?:string[]}>}) {
+export default async function Page({params,searchParams}:{params:Promise<{locale:string;path?:string[]}>;searchParams:Promise<{return_to?:string}>}) {
   const {locale,path=[]}=await params;
-  if(!paths.includes(path.join("/"))) notFound();
-  return <App key={locale+"/"+path.join("/")} locale={locale as Locale} path={path.join("/")}/>;
+  const route=path.join("/"),uuid="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+  const eventRoute=new RegExp("^events/"+uuid+"(?:/(?:edit|settings|people|invitations)|/invitation/"+uuid+")?$");
+  const linkRoute=new RegExp("^(?:i|join)/"+uuid+"$");
+  if(!paths.includes(route)&&!["events/new","contacts"].includes(route)&&!eventRoute.test(route)&&!linkRoute.test(route)) notFound();
+  const query=await searchParams;
+  return <App key={locale+"/"+route} locale={locale as Locale} path={route} returnTo={typeof query.return_to==="string"?query.return_to:undefined}/>;
 }

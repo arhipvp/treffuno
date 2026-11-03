@@ -73,8 +73,9 @@ for(const locale of ["de","en"] as const) {
     await otherPage.getByRole("button",{name:t.login,exact:true}).click();
     await expect(otherPage).toHaveURL(new RegExp(`/${locale}/events$`));
     await page.goto(`/${locale}/account/sessions`);
-    await page.getByRole("article").filter({has:page.getByRole("heading",{name:t.otherSession,exact:true})})
-      .getByRole("button",{name:t.endSession}).click();
+    const otherSession=page.getByRole("article").filter({has:page.getByRole("heading",{name:t.otherSession,exact:true})});
+    await otherSession.getByRole("button",{name:t.endSession}).click();
+    await expect(otherSession).toHaveCount(0);
     await otherPage.goto(new URL(`/${locale}/account`,page.url()).href);
     await expect(otherPage.getByRole("heading",{name:t.signedOut,exact:true})).toBeVisible();
     await other.close();

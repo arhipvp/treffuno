@@ -20,7 +20,8 @@ def compose(test=False, *args, check=True, capture=False):
 
 def up(test=False, build=True):
     if build:
-        compose(test, "build", "backend", "frontend")
+        compose(test, "build", "backend")
+        compose(test, "build", "frontend")
     compose(test, "up", "-d", "--wait", "db", "valkey", "mailpit")
     # Explicit migration step; never hidden in the web/worker entrypoint.
     compose(test, "run", "--rm", "--no-deps", "backend", "uv", "run", "--no-sync",
