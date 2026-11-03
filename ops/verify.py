@@ -1,0 +1,84 @@
+"""Full S01 verification. Does not touch neighboring projects or external services."""
+import argparse
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+
+from dev import ROOT, compose, up
+
+
+def run(*args, cwd=ROOT, env=None):
+    print("+", " ".join(str(v) for v in args), flush=True)
+    subprocess.run([str(v) for v in args], cwd=cwd, env=env, check=True)
+
+
+def backend(*args):
+    compose(True, "run", "--rm", "--no-deps", "backend", "uv", "run", "--no-sync", *args)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--skip-build", action="store_true")
+    parser.add_argument("--skip-browser", action="store_true")
+    args = parser.parse_args()
+    run(sys.executable, ROOT / "ops/safeguards.py")
+    if not args.skip_build:
+        compose(True, "build", "backend", "frontend")
+        run("docker", "build", "--target", "development", "-f", "frontend/Dockerfile",
+            "-t", "treffuno-frontend:development", ".")
+        run("docker", "build", "--target", "runtime", "-f", "backend/Dockerfile",
+            "-t", "treffuno-backend:runtime", ".")
+    compose(True, "up", "-d", "--wait", "db", "valkey", "mailpit")
+    backend("ruff", "check", ".")
+    backend("ruff", "format", "--check", ".")
+    backend("python", "manage.py", "check")
+    backend("python", "manage.py", "makemigrations", "--check", "--dry-run")
+    backend("pytest", "-q")
+    compose(True, "run", "--rm", "--no-deps", "-v", f"{ROOT / 'docs/api'}:/contract:ro",
+            "backend", "sh", "-c",
+            "uv run --no-sync python manage.py spectacular --file /tmp/openapi.yaml --validate "
+            "--fail-on-warn && cmp /tmp/openapi.yaml /contract/openapi.yaml")
+    run("docker", "run", "--rm", "-v", f"{ROOT / 'docs/api'}:/contract:ro",
+        "treffuno-frontend:development", "sh", "-c",
+        "npm run lint && npm run typecheck && npm run test:unit && "
+        "./node_modules/.bin/openapi-typescript /contract/openapi.yaml -o /tmp/api-schema.d.ts && "
+        "cmp /tmp/api-schema.d.ts src/lib/api-schema.d.ts")
+    run("docker", "run", "--rm", "--network", "none", "treffuno-backend:runtime", "python", "-c",
+        "import os,importlib.util; assert not importlib.util.find_spec('pytest'); "
+        "assert not os.path.exists('/app/tests'); "
+        "assert not any(n in {'.env','.local','AGENTS.md'} "
+        "for _,ds,fs in os.walk('/app') for n in ds+fs)")
+    run("docker", "run", "--rm", "--network", "none", "treffuno-frontend:local", "node", "-e",
+        "const fs=require('fs'); for(const n of ['.local','.env','AGENTS.md','src','tests','e2e']) "
+        "if(fs.existsSync('/app/'+n))process.exit(1)")
+    up(True, build=False)
+    backend("python", "manage.py", "smoke_services")
+    if not args.skip_browser:
+        npm = "npm.cmd" if os.name == "nt" else "npm"
+        run(npm, "ci", "--no-audit", "--no-fund", cwd=ROOT / "frontend")
+        run(npm, "run", "test:e2e", cwd=ROOT / "frontend",
+            env={**os.environ, "BASE_URL": "http://localhost:18090"})
+        logs = compose(True, "logs", "--no-color", "backend", "frontend", "worker", "scheduler", capture=True).stdout
+        assert not re.search(r"#token=|River!Forest|New!Copper|[\w.+-]+@example\.invalid", logs), "Private data in service logs"
+    # Recreate the application and database container; named volumes must survive.
+    with urllib.request.urlopen("http://localhost:18090/health/ready/", timeout=10) as response:
+        assert response.status == 200
+    compose(True, "down")
+    up(True, build=False)
+    with urllib.request.urlopen("http://localhost:18090/health/ready/", timeout=10) as response:
+        assert response.status == 200
+    # E2E has persisted a synthetic marker in the account table.
+    if not args.skip_browser:
+        backend("python", "manage.py", "shell", "-c",
+                "from accounts.models import Account; "
+                "assert Account.objects.filter(display_name='S01 persistence marker').exists()")
+    print("S01 checks passed. Test environment remains on loopback port 18090.", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)

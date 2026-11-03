@@ -1,0 +1,17 @@
+FROM python:3.13-slim@sha256:ae14d4ce8771606477a81446e7ef429edd6762305fc50c84507c1041fa8285d1 AS base
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_LINK_MODE=copy UV_NO_CACHE=1 UV_PYTHON_DOWNLOADS=never RUFF_CACHE_DIR=/tmp/ruff
+WORKDIR /app
+RUN pip install --no-cache-dir uv==0.11.23 && useradd --uid 10001 --create-home app
+COPY backend/pyproject.toml backend/uv.lock ./
+FROM base AS development
+RUN uv sync --frozen
+COPY --chown=app:app backend/ ./
+USER app
+CMD ["uv","run","--no-sync","daphne","-b","0.0.0.0","-p","8000","--access-log","/dev/null","config.asgi:application"]
+FROM base AS runtime
+RUN uv sync --frozen --no-dev
+COPY --chown=app:app backend/accounts ./accounts
+COPY --chown=app:app backend/config ./config
+COPY --chown=app:app backend/manage.py ./manage.py
+USER app
+CMD ["uv","run","--no-sync","daphne","-b","0.0.0.0","-p","8000","--access-log","/dev/null","config.asgi:application"]

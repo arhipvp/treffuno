@@ -1,0 +1,16 @@
+import { notFound } from "next/navigation";
+import App from "@/components/App";
+import { copy, type Locale } from "@/lib/i18n";
+const paths=["","auth/register","auth/login","auth/verify","auth/forgot","auth/reset","account","account/sessions","events","help","example"];
+export async function generateMetadata({params}:{params:Promise<{locale:string;path?:string[]}>}) {
+  const {locale,path=[]}=await params;
+  const t=copy[(locale==="en"?"en":"de")];
+  const route=path.join("/");
+  const title=route==="auth/register"?t.start:route==="auth/login"?t.login:route==="account"?t.account:route==="help"?t.help:"Treffuno";
+  return {title,description:t.tagline};
+}
+export default async function Page({params}:{params:Promise<{locale:string;path?:string[]}>}) {
+  const {locale,path=[]}=await params;
+  if(!paths.includes(path.join("/"))) notFound();
+  return <App key={locale+"/"+path.join("/")} locale={locale as Locale} path={path.join("/")}/>;
+}
