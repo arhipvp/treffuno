@@ -174,7 +174,17 @@ def active_user(request):
     return user
 
 
-def mutation(request, operation, handler, event_id=None, permission="event.view", own=False, closed=False):
+def mutation(
+    request,
+    operation,
+    handler,
+    event_id=None,
+    permission="event.view",
+    own=False,
+    closed=False,
+    guard=None,
+    replay_transform=None,
+):
     require_user(request, verified=True)
     try:
         key = uuid.UUID(request.headers.get("Idempotency-Key", ""))
@@ -189,8 +199,13 @@ def mutation(request, operation, handler, event_id=None, permission="event.view"
         user = active_user(request)
         if event:
             maintain_places(event)
+            from preparation.lifecycle import expire_polls
+
+            expire_polls(event)
             if permission is not None or own:
                 authorize(event, user, permission, own, closed)
+        if guard:
+            guard(user, event)
         previous = RequestReplay.objects.filter(
             account=user, operation=operation, key=key, expires_at__gt=timezone.now()
         ).first()
@@ -198,7 +213,8 @@ def mutation(request, operation, handler, event_id=None, permission="event.view"
             if not hmac.compare_digest(previous.request_digest, digest):
                 raise DomainError("IDEMPOTENCY_CONFLICT", 409)
             snapshot = json.loads(decrypt(previous.response_ciphertext))
-            response = respond(snapshot["body"], status=previous.status)
+            body = replay_transform(user, event, snapshot["body"]) if replay_transform else snapshot["body"]
+            response = respond(body, status=previous.status)
             if snapshot["etag"]:
                 response["ETag"] = snapshot["etag"]
             response["X-Operation-Id"] = str(previous.operation_id)
@@ -418,6 +434,9 @@ def maintain_places(event):
 
 
 def change_rsvp(event, member, value, source="personal"):
+    from preparation.lifecycle import lock_preparation, participation_lost
+
+    lock_preparation(event, [member.pk])
     management = source == "management"
     inviting(event, management)
     if member.state == "removed":
@@ -428,6 +447,8 @@ def change_rsvp(event, member, value, source="personal"):
     if value["response"] == "no":
         if member.account_id == event.owner_id:
             raise DomainError("OWNER_CANNOT_LEAVE", 409)
+        if member.state == "accepted":
+            participation_lost(event, member)
         member.state, member.rsvp = "declined", "no"
         member.accompanying_adults = member.accompanying_children = 0
         WaitlistEntry.objects.filter(member=member).delete()

@@ -1,4 +1,5 @@
-import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { expect, type Page, type APIRequestContext } from "@playwright/test";
+import { test } from "./fixtures";
 import { eventCopy } from "../src/lib/events-copy";
 import { copy, type Locale } from "../src/lib/i18n";
 

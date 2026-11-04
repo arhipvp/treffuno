@@ -7,6 +7,7 @@ from accounts.health import live, ready
 from accounts.http import error_body
 
 urlpatterns = [
+    path("api/v1/", include("preparation.urls")),
     path("api/v1/", include("events.urls")),
     path("health/live/", live),
     path("health/ready/", ready),

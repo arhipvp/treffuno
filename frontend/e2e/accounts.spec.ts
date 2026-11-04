@@ -1,4 +1,5 @@
-import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { expect, type Page, type APIRequestContext } from "@playwright/test";
+import { test } from "./fixtures";
 import { copy } from "../src/lib/i18n";
 
 const password="River!Forest#Purple82";
@@ -15,7 +16,7 @@ async function mailLink(request:APIRequestContext,email:string,path:string) {
       if(found){link=found;return true;}
     }
     return false;
-  },{timeout:30000}).toBe(true);
+  },{timeout:60000}).toBe(true);
   return link;
 }
 async function login(page:Page,locale:"de"|"en",email:string,pass=password) {
@@ -28,6 +29,8 @@ async function login(page:Page,locale:"de"|"en",email:string,pass=password) {
 }
 for(const locale of ["de","en"] as const) {
   test(`account journey ${locale}`,async({page,request},info)=>{
+    // The complete journey waits for three real Celery→Mailpit deliveries.
+    test.setTimeout(180000);
     const t=copy[locale],suffix=Date.now().toString(36)+info.project.name.slice(0,1);
     const email=`s01-${locale}-${suffix}@example.invalid`,nickname=`s01_${locale}_${suffix}`;
     const errors:string[]=[];

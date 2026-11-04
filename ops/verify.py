@@ -1,4 +1,4 @@
-"""Full S01/S02 verification. Isolated synthetic data and loopback services."""
+"""Full S01/S02/S03 verification. Isolated synthetic data and loopback services."""
 import argparse
 import os
 import re
@@ -52,6 +52,7 @@ def main():
     run("docker", "run", "--rm", "--network", "none", "treffuno-backend:runtime", "python", "-c",
         "import os,importlib.util; assert not importlib.util.find_spec('pytest'); "
         "assert not os.path.exists('/app/tests'); "
+        "assert importlib.util.find_spec('preparation'); "
         "assert not any(n in {'.env','.local','AGENTS.md'} "
         "for _,ds,fs in os.walk('/app') for n in ds+fs)")
     run("docker", "run", "--rm", "--network", "none", "treffuno-frontend:local", "node", "-e",
@@ -60,6 +61,7 @@ def main():
     up(True, build=False)
     backend("python", "manage.py", "smoke_services")
     backend("python", "manage.py", "smoke_events")
+    backend("python", "manage.py", "smoke_preparation")
     if not args.skip_browser:
         npm = "npm.cmd" if os.name == "nt" else "npm"
         run(npm, "ci", "--no-audit", "--no-fund", cwd=ROOT / "frontend")
@@ -82,7 +84,11 @@ def main():
         backend("python", "manage.py", "shell", "-c",
                 "from events.models import Event; "
                 "assert Event.objects.filter(title__startswith='S02 ').exists()")
-    print("S01/S02 checks passed. Test environment remains on loopback port 18090.", flush=True)
+        backend("python", "manage.py", "shell", "-c",
+                "from preparation.models import Task, BringClaim; "
+                "assert Task.objects.filter(event__title__startswith='S03 ').exists(); "
+                "assert BringClaim.objects.filter(item__event__title__startswith='S03 ',state='fulfilled').exists()")
+    print("S01/S02/S03 checks passed. Test environment remains on loopback port 18090.", flush=True)
 
 
 if __name__ == "__main__":

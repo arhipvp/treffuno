@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "accounts",
     "events",
+    "preparation",
 ]
 MIDDLEWARE = [
     "accounts.middleware.RequestIdMiddleware",
@@ -131,21 +132,26 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Treffuno API",
-    "VERSION": "0.2.0",
+    "VERSION": "0.3.0",
     "DESCRIPTION": (
-        "Implemented S01 account and S02 private event/access API. Later product stages remain planned."
+        "Implemented S01 accounts, S02 event access and S03 collaborative preparation. "
+        "Later stages remain planned."
     ),
     "OAS_VERSION": "3.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
-    "ENUM_NAME_OVERRIDES": {"DstFoldEnum": [(0, 0), (1, 1)], "EventRoleEnum": ["coorganizer", "participant"]},
+    "ENUM_NAME_OVERRIDES": {
+        "DstFoldEnum": [(0, 0), (1, 1)],
+        "EventRoleEnum": ["coorganizer", "participant"],
+        "TaskStateEnum": ["open", "in_progress", "done", "cancelled"],
+    },
 }
 LANGUAGE_CODE = "de"
 TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-DATA_UPLOAD_MAX_MEMORY_SIZE = 32768
+DATA_UPLOAD_MAX_MEMORY_SIZE = 262144
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

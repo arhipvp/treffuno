@@ -250,10 +250,17 @@ class MemberDTO(d.Serializer):
 
 class EventDTO(d.ModelSerializer):
     owner_id = d.UUIDField()
+    modules = d.DictField(child=d.BooleanField())
+    etag = d.SerializerMethodField()
     my_membership = MemberDTO()
     allowed_actions = d.ListField(child=d.CharField())
     occupied_seats = d.IntegerField()
     ownership_candidate = d.BooleanField()
+
+    def get_etag(self, obj) -> str:
+        from .services import tag
+
+        return tag(obj)
 
     class Meta:
         model = Event
@@ -263,6 +270,8 @@ class EventDTO(d.ModelSerializer):
             "created_at",
             "updated_at",
             "owner_id",
+            "modules",
+            "etag",
             "title",
             "description",
             "timezone",
@@ -288,6 +297,7 @@ class EventDTO(d.ModelSerializer):
 
 class SettingsDTO(d.ModelSerializer):
     revision = d.IntegerField(source="settings_revision")
+    modules = d.DictField(child=d.BooleanField())
 
     class Meta:
         model = Event
