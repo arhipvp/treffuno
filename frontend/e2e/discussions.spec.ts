@@ -18,6 +18,12 @@ async function person(context:BrowserContext,mail:APIRequestContext,locale:Local
 }
 function message(page:Page,body:string){return page.locator(".message-card").filter({has:page.locator(".rich-text").filter({hasText:body})});}
 async function save(page:Page,locale:Locale){await page.getByRole("dialog").getByRole("button",{name:discussionCopy(locale).save,exact:true}).click();await expect(page.getByRole("dialog")).toHaveCount(0);}
+async function saveEventForm(page:Page,locale:Locale,id:"policy-editor"|"settings-editor"){
+  const form=page.locator("#"+id),t=eventCopy(locale),path=id==="policy-editor"?"/roles":"/settings",method=id==="policy-editor"?"PUT":"PATCH";
+  const response=page.waitForResponse(value=>value.url().endsWith(path)&&value.request().method()===method);
+  await form.getByRole("button",{name:t.save,exact:true}).click();expect((await response).status()).toBe(200);
+  await expect(form.getByRole("status")).toHaveText(t.saved);await expect(form.getByRole("button",{name:t.save,exact:true})).toBeEnabled();
+}
 async function send(page:Page,locale:Locale,body:string,comment=false){await page.getByRole("textbox",{name:comment?discussionCopy(locale).comment:discussionCopy(locale).message,exact:true}).fill(body);await page.getByRole("textbox",{name:comment?discussionCopy(locale).comment:discussionCopy(locale).message,exact:true}).press("Control+Enter");await expect(page.getByRole("textbox",{name:comment?discussionCopy(locale).comment:discussionCopy(locale).message,exact:true})).toHaveValue("");}
 
 async function rejectedSocket(page:Page){return page.evaluate(()=>new Promise<boolean>(resolve=>{const socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/ws/v1/updates");socket.onopen=()=>{socket.close();resolve(false);};socket.onerror=()=>resolve(true);setTimeout(()=>resolve(false),5000);}));}
@@ -77,14 +83,15 @@ for(const locale of ["de","en"] as const)test(`discussion journey ${locale}`,asy
   await expect(member.getByRole("textbox",{name:c.message,exact:true})).toHaveCount(0);await expect(member.getByText(c.readonly,{exact:true})).toBeVisible();
   await message(page,"Bread and juice").getByRole("button",{name:c.remove,exact:true}).click();dialog=page.getByRole("dialog");await dialog.getByLabel(c.reason,{exact:true}).fill("Synthetic moderation");await dialog.getByRole("button",{name:c.confirm,exact:true}).click();await expect(dialog).toHaveCount(0);await expect(member.locator(".deleted-message")).toContainText(c.deleted);
   await page.getByRole("button",{name:c.editTopic,exact:true}).click();await page.getByRole("dialog").getByLabel(c.state,{exact:true}).selectOption("open");await save(page,locale);
-  await page.goto(eventUrl+"/settings");const writeCheckbox=page.getByRole("checkbox",{name:t.participant+" · "+c.writeRight,exact:true});await writeCheckbox.uncheck();await page.locator("#policy-editor").getByRole("button",{name:t.save,exact:true}).click();await expect(member.getByRole("textbox",{name:c.message,exact:true})).toHaveCount(0);await expect(member.locator(".deleted-message")).toBeVisible();
-  await writeCheckbox.check();await page.locator("#policy-editor").getByRole("button",{name:t.save,exact:true}).click();await expect(member.getByRole("textbox",{name:c.message,exact:true})).toBeVisible();
+  await expect(member.getByRole("textbox",{name:c.message,exact:true})).toBeVisible();
+  await page.goto(eventUrl+"/settings");const writeCheckbox=page.getByRole("checkbox",{name:t.participant+" · "+c.writeRight,exact:true});await writeCheckbox.uncheck();await saveEventForm(page,locale,"policy-editor");await expect(member.getByRole("textbox",{name:c.message,exact:true})).toHaveCount(0);await expect(member.locator(".deleted-message")).toBeVisible();
+  await writeCheckbox.check();await saveEventForm(page,locale,"policy-editor");await expect(member.getByRole("textbox",{name:c.message,exact:true})).toBeVisible();
 
   await page.goto(eventUrl+"/preparation/tasks");await page.getByRole("button",{name:p.create,exact:true}).click();await page.getByRole("dialog").getByLabel(p.title,{exact:true}).fill("Menu task");await page.getByRole("dialog").getByRole("button",{name:t.save,exact:true}).click();await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.locator(".preparation-card").filter({hasText:"Menu task"}).getByRole("link",{name:c.comments,exact:true}).click();await expect(page).toHaveURL(new RegExp("/preparation/tasks/[a-f0-9-]+$"));const taskUrl=page.url();await member.goto(taskUrl);await subscribed(ownerSockets,eventId);await subscribed(memberSockets,eventId);await send(member,locale,"Task comment",true);await expect(message(page,"Task comment")).toBeVisible();
   await message(member,"Task comment").getByRole("button",{name:c.edit,exact:true}).click();await member.getByRole("dialog").getByRole("textbox").fill("Unsaved private draft");
-  await page.goto(eventUrl+"/settings");await page.locator('input[name="module_discussions"]').uncheck();await page.locator("#settings-editor").getByRole("button",{name:t.save,exact:true}).click();await expect(member.getByRole("dialog")).toHaveCount(0);await expect(member.locator("body")).not.toContainText("Unsaved private draft");await expect(member.getByText(c.disabled,{exact:true})).toBeVisible();
-  await page.locator('input[name="module_discussions"]').check();await page.locator("#settings-editor").getByRole("button",{name:t.save,exact:true}).click();await expect(message(member,"Task comment")).toBeVisible();await expect(member.getByRole("dialog")).toHaveCount(0);
+  await page.goto(eventUrl+"/settings");await page.locator('input[name="module_discussions"]').uncheck();await saveEventForm(page,locale,"settings-editor");await expect(member.getByRole("dialog")).toHaveCount(0);await expect(member.locator("body")).not.toContainText("Unsaved private draft");await expect(member.getByText(c.disabled,{exact:true})).toBeVisible();
+  await page.locator('input[name="module_discussions"]').check();await saveEventForm(page,locale,"settings-editor");await expect(message(member,"Task comment")).toBeVisible();await expect(member.getByRole("dialog")).toHaveCount(0);
   await member.screenshot({path:info.outputPath(`s04-${locale}-comments.png`),fullPage:true});
 
   let blocked=true;await context.routeWebSocket("**/ws/v1/updates",route=>{if(blocked)void route.close({code:1013});else route.connectToServer();});
