@@ -115,6 +115,7 @@ class Event(Versioned):
 
 
 class Membership(Versioned):
+    discussion_baseline = models.PositiveBigIntegerField(default=0)
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="memberships")
     account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
     guest_label = models.CharField(max_length=80, blank=True)

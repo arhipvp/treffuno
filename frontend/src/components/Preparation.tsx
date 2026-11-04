@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { discussionCopy } from "@/lib/discussion-copy";
+import { watchRefresh } from "@/lib/live";
 import { api, ApiError } from "@/lib/api";
 import type { components } from "@/lib/api-schema";
 import { eventCopy } from "@/lib/events-copy";
@@ -37,7 +39,7 @@ function usePage<T>(path:string,onDenied?:()=>void,all=false) {
     }catch(e){setError(e);if(e instanceof ApiError&&[401,403,404,410].includes(e.status)){setData(null);denied.current?.();}}
     finally{setLoading(false);}
   },[path,all]);
-  useEffect(()=>{void Promise.resolve().then(refresh);const id=setInterval(()=>void refresh(),15000),focus=()=>void refresh();window.addEventListener("focus",focus);return()=>{clearInterval(id);window.removeEventListener("focus",focus);};},[refresh]);
+  useEffect(()=>{void Promise.resolve().then(refresh);return watchRefresh(refresh,path,()=>{setData(null);setError(new ApiError("ACCESS_DENIED",403));denied.current?.();});},[refresh,path]);
   return {data,error,loading,reload:refresh,more:()=>{pages.current++;void refresh();}};
 }
 function message(error:unknown,ctx:Ctx) {
@@ -181,6 +183,7 @@ export default function Preparation({event,locale,section,reloadEvent}:{event:Ev
       }});
     },false);
   }
+  if(disabled&&!["owner","coorganizer"].includes(event.my_membership.role))return <p role="alert" className="notice error">{t.denied}</p>;
   return <><h2>{p.preparation}</h2><p>{p.intro}</p><nav className="event-nav" aria-label={p.preparation}>{sections.filter(s=>s==="program"||event.modules[s]||["owner","coorganizer"].includes(event.my_membership.role)).map(s=><Link key={s} href={`/${locale}/events/${event.id}/preparation/${s}`} aria-current={tab===s?"page":undefined}>{p[s]}</Link>)}</nav>
     {disabled&&<p className="notice warning">{p.disabled}</p>}{r.loading&&<p role="status">{t.loading}</p>}{r.error&&<p role="alert" className="notice error">{message(r.error,ctx)}</p>}{ops.notice}
     {canCreate&&<div className="action-row"><Button onClick={()=>edit()}>{p.create}</Button>{tab==="program"&&<Button onClick={()=>openSchedule()}>{p.shift}</Button>}</div>}
@@ -189,7 +192,7 @@ export default function Preparation({event,locale,section,reloadEvent}:{event:Ev
       const a=(name:string)=>row.allowed_actions.includes(name),itemPath=base+"/"+row.id;
       return <article className="panel preparation-card" key={row.id}><h3>{"question" in row?row.question:row.title}</h3>
         {tab==="program"&&<><p>{stamp((row as Program).starts_at,zone,locale)} {(row as Program).ends_at&&" — "+stamp((row as Program).ends_at,zone,locale)}</p><p>{(row as Program).description}</p><p>{(row as Program).location_label}</p>{(row as Program).overlaps.length>0&&<p className="notice warning">{p.overlap}</p>}</>}
-        {tab==="tasks"&&<TaskDetails ctx={ctx} item={row as Task} zone={zone}/>}
+        {tab==="tasks"&&<><TaskDetails ctx={ctx} item={row as Task} zone={zone}/>{(event.modules.discussions||["owner","coorganizer"].includes(event.my_membership.role))&&<Link className="text-link" href={`/${locale}/events/${event.id}/preparation/tasks/${row.id}`}>{discussionCopy(locale).comments}</Link>}</>}
         {tab==="polls"&&<PollDetails ctx={ctx} item={row as Poll} zone={zone} vote={async ids=>{await action(row,"/vote",{option_ids:ids},(row as Poll).my_vote_etag);await refresh();}}/>}
         {tab==="bring"&&<BringDetails ctx={ctx} item={row as Bring} fulfill={(claimId,etag,fulfilled)=>{
           const run=(fd:FormData)=>ops.write(itemPath+`/claims/${claimId}/fulfillment`,{body:{fulfilled,reason:text(fd,"reason")},etag}).then(()=>{});

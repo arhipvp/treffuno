@@ -14,6 +14,7 @@ PASSWORD = "River!Forest#Purple82"
 def isolated_event_outbox(monkeypatch):
     # Domain tests use SQL assertions; actual queue delivery is checked by smoke_events/E2E.
     monkeypatch.setattr("events.tasks.maintain_events.delay", lambda: None)
+    monkeypatch.setattr("realtime.tasks.publish_pending.delay", lambda: None)
 
 
 @pytest.fixture(autouse=True)
@@ -21,6 +22,9 @@ def isolated_limits(settings):
     settings.APP_ENV = "test"
     client = connection()
     keys = list(client.scan_iter("rate:treffuno:test:*"))
+    if keys:
+        client.delete(*keys)
+    keys = list(client.scan_iter("ws:treffuno:test:*"))
     if keys:
         client.delete(*keys)
     yield

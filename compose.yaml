@@ -53,11 +53,15 @@ services:
       retries: 30
   worker:
     <<: *backend
-    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --concurrency, "1"]
+    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --concurrency, "1", -Q, celery]
     depends_on: {backend: {condition: service_healthy}}
   scheduler:
     <<: *backend
     command: [uv, run, --no-sync, celery, -A, config, beat, --loglevel, WARNING, --schedule, /tmp/schedule]
+    depends_on: {backend: {condition: service_healthy}}
+  realtime:
+    <<: *backend
+    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --concurrency, "1", -Q, realtime]
     depends_on: {backend: {condition: service_healthy}}
   frontend:
     image: treffuno-frontend:local

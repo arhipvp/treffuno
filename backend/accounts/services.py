@@ -32,6 +32,10 @@ def end_session(request):
         digest=token_digest(request.COOKIES.get(settings.GUEST_COOKIE_NAME, ""))
     ).delete()
     request.clear_guest_browser = True
+    if request.user.is_authenticated:
+        from realtime.events import record_self
+
+        record_self(request.user.pk)
     logout(request)
 
 
@@ -119,7 +123,10 @@ def require_version(request, user):
 
 
 def audit(user, action, reference=None):
+    from realtime.events import record_self
+
     AccountAudit.objects.create(account=user, action=action, reference=reference)
+    record_self(user.pk)
 
 
 def queue_mail(user, purpose, minutes, email=None):
@@ -144,6 +151,8 @@ def queue_mail(user, purpose, minutes, email=None):
 
 
 def revoke_sessions(user):
+    from realtime.events import record_self
+
     keys = list(
         LoginSession.objects.filter(account=user, revoked_at__isnull=True).values_list(
             "session_key", flat=True
@@ -151,6 +160,7 @@ def revoke_sessions(user):
     )
     LoginSession.objects.filter(account=user, revoked_at__isnull=True).update(revoked_at=timezone.now())
     DjangoSession.objects.filter(session_key__in=keys).delete()
+    record_self(user.pk)
 
 
 def get_token(raw, purposes):
