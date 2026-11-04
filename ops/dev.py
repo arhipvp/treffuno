@@ -27,6 +27,8 @@ def up(test=False, build=True):
     compose(test, "run", "--rm", "--no-deps", "backend", "uv", "run", "--no-sync",
             "python", "manage.py", "migrate", "--noinput")
     compose(test, "up", "-d", "--wait")
+    # Reload mounted configuration and resolve current application container IPs.
+    compose(test, "up", "-d", "--no-deps", "--force-recreate", "--wait", "gateway")
 
 
 def main():

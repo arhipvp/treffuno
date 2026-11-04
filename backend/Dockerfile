@@ -12,6 +12,7 @@ FROM base AS runtime
 RUN uv sync --frozen --no-dev
 COPY --chown=app:app backend/accounts ./accounts
 COPY --chown=app:app backend/events ./events
+COPY --chown=app:app backend/preparation ./preparation
 COPY --chown=app:app backend/config ./config
 COPY --chown=app:app backend/manage.py ./manage.py
 USER app

@@ -435,6 +435,9 @@ def event_action(op, request, user, event, value, kwargs):
         d.audit(event, user, op, offer.pk)
         return d.respond(d.event_data(event, user), event)
     if op in {"updateMemberRole", "removeMember", "approveApplication", "rejectApplication", "offerWaitlist"}:
+        from preparation.lifecycle import lock_preparation, participation_lost
+
+        lock_preparation(event, [kwargs["member_id"]])
         member = Membership.objects.select_for_update().filter(event=event, pk=kwargs["member_id"]).first()
         if not member:
             raise DomainError("NOT_FOUND", 404)
@@ -452,6 +455,8 @@ def event_action(op, request, user, event, value, kwargs):
         elif op == "removeMember":
             if not value["reason"].strip():
                 raise DomainError("REASON_REQUIRED", 422)
+            if member.state == "accepted":
+                participation_lost(event, member)
             member.state = "removed"
             member.reason = value["reason"]
             d.save(member)
@@ -534,6 +539,11 @@ def event_action(op, request, user, event, value, kwargs):
         elif op == "leaveEvent":
             if member.account_id == event.owner_id:
                 raise DomainError("OWNER_CANNOT_LEAVE", 409)
+            from preparation.lifecycle import lock_preparation, participation_lost
+
+            lock_preparation(event, [member.pk])
+            if member.state == "accepted":
+                participation_lost(event, member)
             member.state, member.rsvp = "left", "no"
             member.accompanying_adults = member.accompanying_children = 0
             d.save(member)
@@ -792,6 +802,16 @@ class GuestClaimView(BaseView):
                 token = token_query.filter(pk__in=d.claim_tokens(request).values("pk")).first()
             if not token or invitation.state != "responded":
                 raise DomainError("INVITE_UNAVAILABLE", 410)
+            from preparation.lifecycle import lock_preparation, participation_lost
+
+            lock_preparation(
+                event,
+                list(
+                    Membership.objects.filter(event=event)
+                    .filter(Q(pk=invitation.member_id) | Q(account=user))
+                    .values_list("pk", flat=True)
+                ),
+            )
             rows = list(
                 Membership.objects.select_for_update()
                 .filter(event=event)
@@ -816,6 +836,8 @@ class GuestClaimView(BaseView):
                     and existing.response_source != "guest"
                 )
                 if not account_wins:
+                    if existing.state == "accepted" and guest.state != "accepted":
+                        participation_lost(event, existing)
                     for key in [
                         "state",
                         "rsvp",

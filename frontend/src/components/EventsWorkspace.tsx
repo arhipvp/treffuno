@@ -7,6 +7,8 @@ import type { components } from "@/lib/api-schema";
 import { eventCopy, type EventCopy } from "@/lib/events-copy";
 import type { Locale } from "@/lib/i18n";
 import { clearToken } from "@/lib/token";
+import Preparation, { MyPreparation } from "./Preparation";
+import { preparationCopy } from "@/lib/preparation-copy";
 
 type Schema=components["schemas"];
 type Event=Schema["EventDTO"];
@@ -141,7 +143,7 @@ export default function EventsWorkspace({locale,path,account,token}:{locale:Loca
   if(path==="contacts")return <Contacts ctx={ctx}/>;
   if(path==="events/new")return <section className="account-page"><Heading title={ctx.t.create} intro={ctx.t.dateHint}/><EventEditor ctx={ctx}/></section>;
   if(path==="events")return <Dashboard ctx={ctx}/>;
-  const [,id,section=""]=path.split("/");
+  const [,id,...parts]=path.split("/"),section=parts.join("/");
   return <EventWorkspace key={id+section} ctx={ctx} id={id} section={section}/>;
 }
 
@@ -156,7 +158,7 @@ function Dashboard({ctx}:{ctx:Context}) {
       <div><h3>{inv.preview.title}</h3><p>{inv.preview.organizer_name} · {stateName(t,inv.state)}</p><small>{date(inv.preview.starts_at,inv.preview.timezone,ctx.locale)||t.noDate}</small></div>
       <div className="action-row">{inv.claimable?<button className="button primary" disabled={ops.pending} onClick={()=>void ops.perform(async()=>{const r=await ops.write<Member>("/guest-invitations/"+inv.id+"/claim",{body:{}});ops.setSuccess(t.claimDone);inbox.reload();events.reload();if(r.data.state==="accepted")router.push(href("events/"+inv.event_id));})}>{t.claim}</button>:
         <Link className="button secondary" href={href("events/"+inv.event_id+"/invitation/"+inv.id)}>{t.overview} →</Link>}</div>
-    </article>)}</div><More resource={inbox} t={t}/></section>;
+    </article>)}</div><More resource={inbox} t={t}/><MyPreparation locale={ctx.locale}/></section>;
 }
 
 function EventEditor({ctx,event,etag,onSaved}:{ctx:Context;event?:Event;etag?:string;onSaved?:()=>void}) {
@@ -204,7 +206,7 @@ function EventEditor({ctx,event,etag,onSaved}:{ctx:Context;event?:Event;etag?:st
 }
 
 function EventWorkspace({ctx,id,section}:{ctx:Context;id:string;section:string}) {
-  if(section==="invitation")return <AccountInvitation ctx={ctx} eventId={id}/>;
+  if(section.split("/")[0]==="invitation")return <AccountInvitation ctx={ctx} eventId={id}/>;
   return <AuthorizedEvent ctx={ctx} id={id} section={section}/>;
 }
 function AuthorizedEvent({ctx,id,section}:{ctx:Context;id:string;section:string}) {
@@ -218,11 +220,12 @@ function AuthorizedEvent({ctx,id,section}:{ctx:Context;id:string;section:string}
   return <section className="account-page"><Link className="text-link" href={href("events")}>← {t.backEvents}</Link><ResourceError resource={r} t={t}/>
     {e&&<><div className="heading-actions"><Heading title={e.title??""} intro={stateName(t,e.lifecycle??"draft")}/><span className="status-pill">{stateName(t,e.my_membership.role)}</span></div>
     <nav className="event-nav" aria-label={t.overview}><Link href={href("events/"+id)} aria-current={!section?"page":undefined}>{t.overview}</Link>
+      <Link href={href("events/"+id+"/preparation/program")} aria-current={section.startsWith("preparation")?"page":undefined}>{preparationCopy(ctx.locale).preparation}</Link>
       {allowed("members.view")&&<Link href={href("events/"+id+"/people")} aria-current={section==="people"?"page":undefined}>{t.people}</Link>}
       {allowed("members.invite")&&<Link href={href("events/"+id+"/invitations")} aria-current={section==="invitations"?"page":undefined}>{t.invitations}</Link>}
       {allowed("event.settings.write")&&<Link href={href("events/"+id+"/settings")} aria-current={section==="settings"?"page":undefined}>{t.settings}</Link>}</nav>
     {ops.notice}
-    {section==="edit"?<EventEditor ctx={ctx} event={e} etag={r.etag} onSaved={()=>router.push(href("events/"+id))}/>:
+    {section.startsWith("preparation")?<Preparation event={e} locale={ctx.locale} section={section.split("/")[1]??"program"} reloadEvent={r.reload}/>:section==="edit"?<EventEditor ctx={ctx} event={e} etag={r.etag} onSaved={()=>router.push(href("events/"+id))}/>:
       section==="settings"?<EventSettings ctx={ctx} event={e} reload={r.reload}/>:
       section==="people"?<People ctx={ctx} event={e} eventTag={r.etag} reload={r.reload}/>:
       section==="invitations"?<Invitations ctx={ctx} event={e} reload={r.reload}/>:
@@ -295,13 +298,15 @@ function EventSettings({ctx,event,reload}:{ctx:Context;event:Event;reload:()=>vo
     {dialog&&<Dialog spec={dialog} t={t} close={()=>setDialog(null)}/>}</>;
 }
 function SettingsForm({ctx,initial,etag,eventId,after}:{ctx:Context;initial:Settings;etag:string;eventId:string;after:()=>void}) {
-  const {t}=ctx,[base,setBase]=useState({initial,etag}),[latest,setLatest]=useState<{data:Settings;etag:string}|null>(null),ops=useOperations(t);
+  const {t}=ctx,p=preparationCopy(ctx.locale),[base,setBase]=useState({initial,etag}),[latest,setLatest]=useState<{data:Settings;etag:string}|null>(null),ops=useOperations(t);
   const endpoint="/events/"+eventId+"/settings";
   async function save(fd:FormData,version=base.etag) {
     const values:Record<string,unknown>={capacity:str(fd,"capacity")===""?null:num(fd,"capacity"),
       allow_companions:fd.has("allow_companions"),max_companions:fd.has("allow_companions")?num(fd,"max_companions"):0,
-      waitlist_enabled:fd.has("waitlist_enabled"),join_policy:str(fd,"join_policy"),invitation_preview_exact_location:fd.has("exact_location")};
+      waitlist_enabled:fd.has("waitlist_enabled"),join_policy:str(fd,"join_policy"),invitation_preview_exact_location:fd.has("exact_location"),task_assignment_default:str(fd,"task_assignment_default")};
+    const modules={...base.initial.modules};for(const name of ["tasks","polls","bring"])modules[name]=fd.has("module_"+name);
     const body=Object.fromEntries(Object.entries(values).filter(([key,value])=>value!==base.initial[key as keyof Settings]));
+    if(JSON.stringify(modules)!==JSON.stringify(base.initial.modules))body.modules=modules;
     if(!Object.keys(body).length){ops.setSuccess(t.saved);return;}
     try {
       const result=await ops.write<Settings>(endpoint,{method:"PATCH",etag:version,body});
@@ -315,18 +320,21 @@ function SettingsForm({ctx,initial,etag,eventId,after}:{ctx:Context;initial:Sett
     <label className="check"><input type="checkbox" name="waitlist_enabled" defaultChecked={base.initial.waitlist_enabled}/>{t.waitlist}</label>
     <div className="field"><label htmlFor="join_policy">{t.joinPolicy}</label><select id="join_policy" name="join_policy" defaultValue={base.initial.join_policy}><option value="auto">{t.auto}</option><option value="request">{t.request}</option></select></div>
     <label className="check"><input type="checkbox" name="exact_location" defaultChecked={base.initial.invitation_preview_exact_location}/>{t.previewExact}</label>
+    <fieldset><legend>{p.preparation}</legend>{(["tasks","polls","bring"] as const).map(name=><label className="check" key={name}><input type="checkbox" name={"module_"+name} defaultChecked={Boolean(base.initial.modules[name])}/>{p[name]}</label>)}<div className="field"><label htmlFor="task_assignment_default">{p.assignment}</label><select id="task_assignment_default" name="task_assignment_default" defaultValue={base.initial.task_assignment_default}><option value="accept">{p.accept}</option><option value="direct">{p.direct}</option></select></div></fieldset>
     {ops.notice}{latest&&<div className="notice warning"><h3>{t.latest}</h3><p>{t.capacity}: {latest.data.capacity??t.unlimited} · {t.joinPolicy}: {stateName(t,latest.data.join_policy??"auto")}</p>
       <button type="button" className="button secondary" onClick={()=>void ops.perform(()=>save(new FormData(document.getElementById("settings-editor") as HTMLFormElement),latest.etag))}>{t.overwrite}</button></div>}
     <Submit pending={ops.pending} t={t}/>
   </form></div>;
 }
+const preparationRights:Record<string,keyof ReturnType<typeof preparationCopy>>={"tasks.create":"tasksCreate","tasks.edit.any":"tasksEdit","tasks.delete.any":"tasksDelete","tasks.assign":"tasksAssign","tasks.claim":"tasksClaim","polls.manage":"pollsManage","bring.manage":"bringManage"};
 const policyLabels:Record<string,keyof EventCopy>={"event.view":"viewRight","event.info.write":"infoRight","event.schedule.write":"scheduleRight","event.settings.write":"settingsRight","members.view":"membersRight","members.invite":"inviteRight","members.manage":"manageRight","event.archive":"archiveRight","event.cancel":"cancelRight"};
+function permissionLabel(key:string,locale:Locale){return key in preparationRights?preparationCopy(locale)[preparationRights[key]]:eventCopy(locale)[policyLabels[key]];}
 function PolicyForm({ctx,eventId,initial,etag,after}:{ctx:Context;eventId:string;initial:Policy;etag:string;after:()=>void}) {
   const {t}=ctx,ops=useOperations(t),[base,setBase]=useState({initial,etag}),[latest,setLatest]=useState<{data:Policy;etag:string}|null>(null);
   const endpoint="/events/"+eventId+"/roles";
   async function save(fd:FormData,current=base.initial,version=base.etag) {
     const body={coorganizer:{...current.coorganizer},participant:{...current.participant}};
-    for(const role of ["coorganizer","participant"] as const)for(const key of Object.keys(policyLabels)) {
+    for(const role of ["coorganizer","participant"] as const)for(const key of [...Object.keys(policyLabels),...Object.keys(preparationRights)]) {
       const value=fd.has(role+":"+key);
       if(value!==Boolean(base.initial[role][key]))body[role][key]=value;
     }
@@ -334,7 +342,7 @@ function PolicyForm({ctx,eventId,initial,etag,after}:{ctx:Context;eventId:string
     for(const role of ["coorganizer","participant"] as const)if(!body[role]["event.view"])for(const key of Object.keys(body[role]))body[role][key]=key==="finances.view"?"none":false;
     try {
       const result=await ops.write<Policy>(endpoint,{method:"PUT",body,etag:version});
-      for(const role of ["coorganizer","participant"] as const)for(const key of Object.keys(policyLabels)) {
+      for(const role of ["coorganizer","participant"] as const)for(const key of [...Object.keys(policyLabels),...Object.keys(preparationRights)]) {
         const input=document.getElementById(role+":"+key) as HTMLInputElement|null;
         if(input)input.checked=Boolean(result.data[role][key]);
       }
@@ -342,8 +350,8 @@ function PolicyForm({ctx,eventId,initial,etag,after}:{ctx:Context;eventId:string
     }catch(error){if(error instanceof ApiError&&error.code==="REVISION_CHANGED")setLatest(await api<Policy>(endpoint));throw error;}
   }
   return <div className="panel"><h2>{t.rolePolicy}</h2><p>{t.roleHint}</p><form id="policy-editor" onSubmit={e=>submit(e,fd=>void ops.perform(()=>save(fd)))}>
-    <div className="policy-scroll"><table className="policy-table"><thead><tr><th>{t.role}</th><th>{t.coorganizer}</th><th>{t.participant}</th></tr></thead><tbody>{Object.entries(policyLabels).map(([permission,label])=><tr key={permission}><th scope="row">{t[label]}</th>{(["coorganizer","participant"] as const).map(role=><td key={role}><input id={role+":"+permission} type="checkbox" name={role+":"+permission} defaultChecked={Boolean(base.initial[role][permission])} aria-label={t[role]+" · "+t[label]}/></td>)}</tr>)}</tbody></table></div>
-    {ops.notice}{latest&&<div className="notice warning"><h3>{t.latest}</h3><ul>{(["coorganizer","participant"] as const).flatMap(role=>Object.entries(policyLabels).filter(([key])=>latest.data[role][key]!==base.initial[role][key]).map(([key,label])=><li key={role+key}>{t[role]} · {t[label]}: {Boolean(latest.data[role][key])?"✓":"—"}</li>))}</ul>
+    <div className="policy-scroll"><table className="policy-table"><thead><tr><th>{t.role}</th><th>{t.coorganizer}</th><th>{t.participant}</th></tr></thead><tbody>{[...Object.entries(policyLabels),...Object.entries(preparationRights)].map(([permission])=><tr key={permission}><th scope="row">{permissionLabel(permission,ctx.locale)}</th>{(["coorganizer","participant"] as const).map(role=><td key={role}><input id={role+":"+permission} type="checkbox" name={role+":"+permission} defaultChecked={Boolean(base.initial[role][permission])} aria-label={t[role]+" · "+permissionLabel(permission,ctx.locale)}/></td>)}</tr>)}</tbody></table></div>
+    {ops.notice}{latest&&<div className="notice warning"><h3>{t.latest}</h3><ul>{(["coorganizer","participant"] as const).flatMap(role=>[...Object.entries(policyLabels),...Object.entries(preparationRights)].filter(([key])=>latest.data[role][key]!==base.initial[role][key]).map(([key])=><li key={role+key}>{t[role]} · {permissionLabel(key,ctx.locale)}: {Boolean(latest.data[role][key])?"✓":"—"}</li>))}</ul>
       <button type="button" className="button secondary" onClick={()=>void ops.perform(()=>save(new FormData(document.getElementById("policy-editor") as HTMLFormElement),latest.data,latest.etag))}>{t.overwrite}</button></div>}
     <Submit pending={ops.pending} t={t}/></form></div>;
 }
