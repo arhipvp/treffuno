@@ -92,7 +92,7 @@ for(const locale of ["de","en"] as const) {
     verifiedTab.on("pageerror",e=>errors.push(e.message));
     await verifyAndLogin(verifiedTab,request,locale,guestEmail);
     await verifiedTab.getByRole("button",{name:t.claim,exact:true}).click();
-    await expect(verifiedTab.getByRole("status")).toContainText(t.claimDone);
+    await expect(verifiedTab.getByRole("status").filter({hasText:t.claimDone})).toBeVisible();
     await expect(verifiedTab.getByRole("button",{name:t.claim,exact:true})).toHaveCount(0);
     await page.goto(eventUrl+"/settings");
     await page.locator("#settings-editor").getByLabel(t.capacity,{exact:true}).fill("2");
