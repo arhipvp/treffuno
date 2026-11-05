@@ -28,6 +28,20 @@ async function send(page:Page,locale:Locale,body:string,comment=false){await pag
 
 async function rejectedSocket(page:Page){return page.evaluate(()=>new Promise<boolean>(resolve=>{const socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/ws/v1/updates");socket.onopen=()=>{socket.close();resolve(false);};socket.onerror=()=>resolve(true);setTimeout(()=>resolve(false),5000);}));}
 
+async function frameCloseCodes(page:Page){
+  const codes=await page.evaluate(async()=>{
+    const probe=(binary:boolean)=>new Promise<number>((resolve,reject)=>{
+      const socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/ws/v1/updates");
+      const timeout=setTimeout(()=>{socket.close();reject(new Error("Frame probe did not close"));},12000);
+      socket.onopen=()=>socket.send(binary?new Uint8Array([1]):"x".repeat(8193));
+      socket.onclose=event=>{clearTimeout(timeout);resolve(event.code);};
+      socket.onerror=()=>{clearTimeout(timeout);reject(new Error("Frame probe connection failed"));};
+    });
+    return [await probe(false),await probe(true)];
+  });
+  expect(codes).toEqual([4409,4400]);
+}
+
 type SocketState={frames:string[];closed:boolean};
 function observeSockets(page:Page,frames:string[]){
   const sockets:SocketState[]=[];
@@ -115,5 +129,5 @@ for(const locale of ["de","en"] as const)test(`discussion journey ${locale}`,asy
     await member.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
     await expect(member.locator(".event-nav")).toHaveCount(0);await expect(member.getByRole("heading",{name:"S04 gathering "+suffix,exact:true})).toHaveCount(0);
   }finally{release();resume();}
-  await member.waitForLoadState("networkidle");expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);await other.close();
+  await member.waitForLoadState("networkidle");await frameCloseCodes(member);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);await other.close();
 });

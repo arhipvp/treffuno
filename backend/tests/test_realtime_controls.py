@@ -1,6 +1,8 @@
 import json
+from unittest.mock import patch
 
 import pytest
+import redis
 from asgiref.sync import async_to_sync
 from channels.db import database_sync_to_async
 from channels.layers import get_channel_layer
@@ -38,7 +40,7 @@ def test_subscriptions_control_rate_and_frame_limit(logged, event, user):
             while True:
                 result = await socket.receive_output(timeout=10)
                 if result["type"] == "websocket.close":
-                    assert result["code"] == 1009
+                    assert result["code"] == 4409
                     break
         finally:
             await socket.disconnect()
@@ -121,5 +123,29 @@ def test_invalid_json_controls_share_the_rate_limit(logged):
         assert (await until(socket, "error"))["code"] == "RATE_LIMITED"
         await socket.disconnect()
         await get_channel_layer().close_pools()
+
+    async_to_sync(scenario)()
+
+
+@pytest.mark.parametrize("failure", ["binary", "dependency"])
+def test_unsupported_frame_and_dependency_failure_close(logged, failure):
+    async def scenario():
+        socket = communicator(logged)
+        assert (await socket.connect(timeout=10))[0]
+        await until(socket, "hello")
+        try:
+            if failure == "binary":
+                await socket.send_to(bytes_data=b"unsupported")
+                expected = 4400
+                result = await socket.receive_output(timeout=10)
+            else:
+                with patch("realtime.consumer.limit", side_effect=redis.ConnectionError):
+                    await socket.send_json_to({"type": "ping"})
+                    result = await socket.receive_output(timeout=10)
+                expected = 4503
+            assert result == {"type": "websocket.close", "code": expected}
+        finally:
+            await socket.disconnect()
+            await get_channel_layer().close_pools()
 
     async_to_sync(scenario)()

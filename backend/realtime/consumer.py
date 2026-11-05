@@ -25,6 +25,7 @@ redis.call('ZADD',KEYS[1],now+90,ARGV[1]);redis.call('EXPIRE',KEYS[1],90);return
 """
 
 
+# Autobahn permits application-initiated close codes 1000 or 3000..4999.
 class Updates(AsyncJsonWebsocketConsumer):
     async def connect(self):
         self.subscriptions = {}
@@ -34,7 +35,7 @@ class Updates(AsyncJsonWebsocketConsumer):
         try:
             self.user = await database_sync_to_async(access.session_user)(self.session_key)
         except DatabaseError:
-            await self.close(code=1013)
+            await self.close(code=4503)
             return False
         if not self.user:
             await self.close(code=4401)
@@ -43,7 +44,7 @@ class Updates(AsyncJsonWebsocketConsumer):
         try:
             allowed = await asyncio.to_thread(self.lease, "open")
         except redis.RedisError:
-            await self.close(code=1013)
+            await self.close(code=4503)
             return
         if not allowed:
             await self.close(code=4429)
@@ -60,7 +61,7 @@ class Updates(AsyncJsonWebsocketConsumer):
         try:
             self.user = await database_sync_to_async(access.session_user)(self.session_key)
         except DatabaseError:
-            await self.close(code=1013)
+            await self.close(code=4503)
             return False
         if not self.user:
             await self.close(code=4401)
@@ -69,10 +70,10 @@ class Updates(AsyncJsonWebsocketConsumer):
 
     async def receive(self, text_data=None, bytes_data=None, **kwargs):
         if bytes_data is not None:
-            await self.close(code=1003)
+            await self.close(code=4400)
             return
         if len((text_data or "").encode()) > 8192:
-            await self.close(code=1009)
+            await self.close(code=4409)
             return
         # Malformed controls consume the same quota as valid controls. A revoked
         # session must not keep its connection alive by sending invalid JSON.
@@ -84,10 +85,10 @@ class Updates(AsyncJsonWebsocketConsumer):
             if error.code == "RATE_LIMITED":
                 await self.send_json({"type": "error", "code": "RATE_LIMITED"})
             else:
-                await self.close(code=1013)
+                await self.close(code=4503)
             return
         except redis.RedisError:
-            await self.close(code=1013)
+            await self.close(code=4503)
             return
         try:
             content = json.loads(text_data or "")
@@ -193,7 +194,7 @@ class Updates(AsyncJsonWebsocketConsumer):
                 try:
                     alive = await asyncio.to_thread(self.lease, "refresh")
                 except redis.RedisError:
-                    await self.close(code=1013)
+                    await self.close(code=4503)
                     return
                 if not alive:
                     await self.close(code=4429)
