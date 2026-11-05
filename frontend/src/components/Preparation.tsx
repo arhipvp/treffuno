@@ -27,19 +27,25 @@ const sections:Section[]=["program","tasks","polls","bring"];
 
 function usePage<T>(path:string,onDenied?:()=>void,all=false) {
   const [data,setData]=useState<Page<T>|null>(null),[error,setError]=useState<unknown>(null),[loading,setLoading]=useState(true);
-  const pages=useRef(1),denied=useRef(onDenied);
+  const pages=useRef(1),denied=useRef(onDenied),generation=useRef(0);
+  const invalidate=useCallback(()=>{generation.current++;},[]);
   useEffect(()=>{denied.current=onDenied;},[onDenied]);
   const refresh=useCallback(async()=>{
+    const request=++generation.current;
     try {
       const r=await api<Page<T>>(path);let cursor=r.data.next_cursor;
       for(let i=1;cursor&&(all||i<pages.current);i++) {
         const extra=await api<Page<T>>(path+"?cursor="+encodeURIComponent(cursor));r.data.items.push(...extra.data.items);cursor=extra.data.next_cursor;
       }
-      r.data.next_cursor=cursor;setData(r.data);setError(null);
-    }catch(e){setError(e);if(e instanceof ApiError&&[401,403,404,410].includes(e.status)){setData(null);denied.current?.();}}
-    finally{setLoading(false);}
+      if(request===generation.current){r.data.next_cursor=cursor;setData(r.data);setError(null);}
+    }catch(e){if(request===generation.current){setError(e);if(e instanceof ApiError&&[401,403,404,410].includes(e.status)){setData(null);denied.current?.();}}}
+    finally{if(request===generation.current)setLoading(false);}
   },[path,all]);
-  useEffect(()=>{void Promise.resolve().then(refresh);return watchRefresh(refresh,path,()=>{setData(null);setError(new ApiError("ACCESS_DENIED",403));denied.current?.();});},[refresh,path]);
+  useEffect(()=>{
+    let active=true;void Promise.resolve().then(()=>{if(active)void refresh();});
+    const stop=watchRefresh(refresh,path,()=>{invalidate();setData(null);setError(new ApiError("ACCESS_DENIED",403));denied.current?.();});
+    return()=>{active=false;invalidate();stop();};
+  },[refresh,path,invalidate]);
   return {data,error,loading,reload:refresh,more:()=>{pages.current++;void refresh();}};
 }
 function message(error:unknown,ctx:Ctx) {

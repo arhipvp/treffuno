@@ -97,7 +97,23 @@ for(const locale of ["de","en"] as const)test(`discussion journey ${locale}`,asy
   let blocked=true;await context.routeWebSocket("**/ws/v1/updates",route=>{if(blocked)void route.close({code:1013});else route.connectToServer();});
   await page.goto(eventUrl+"/chat");await expect(page.locator(".live-status")).toBeVisible();await member.goto(eventUrl+"/chat");await send(member,locale,"Polling fallback text");await expect(message(page,"Polling fallback text")).toBeVisible({timeout:22000});
   blocked=false;await page.evaluate(()=>{for(const socket of (window as unknown as {__s04sockets:WebSocket[]}).__s04sockets)if(socket.readyState===WebSocket.OPEN)socket.close();});await expect(page.locator(".live-status")).toHaveCount(0,{timeout:40000});
-  await page.goto(eventUrl+"/history");await expect(page.getByRole("heading",{name:c.history,exact:true})).toBeVisible();await expect(page.locator(".history-list")).not.toContainText(privateText);await page.screenshot({path:info.outputPath(`s04-${locale}-history.png`),fullPage:true});
-  await member.goto(eventUrl+"/chat");await subscribed(memberSockets,eventId);const membership=(await (await other.request.get("/api/v1"+base+"/participation")).json());await write(context.request,base+"/members/"+membership.id,{reason:"Synthetic exclusion"},"DELETE",membership.etag);
-  await expect(member.locator(".chat-log")).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);await other.close();
+  await page.goto(eventUrl+"/history");await expect(page.getByRole("heading",{name:c.history,exact:true})).toBeVisible();await expect(page.locator(".history-list .list-row").first()).toBeVisible();await expect(page.locator(".history-list")).not.toContainText(privateText);await page.screenshot({path:info.outputPath(`s04-${locale}-history.png`),fullPage:true});
+  await member.goto(eventUrl+"/chat");await subscribed(memberSockets,eventId);await member.bringToFront();await member.waitForLoadState("networkidle");
+  // A real GET authorized before exclusion must not restore the screen after revocation.
+  let release!:()=>void,captured!:()=>void,resume!:()=>void,intercepted=false;
+  const held=new Promise<void>(resolve=>{release=resolve;}),ready=new Promise<void>(resolve=>{captured=resolve;}),remaining=new Promise<void>(resolve=>{resume=resolve;});
+  const eventApi="/api/v1"+base;
+  await member.route(origin+eventApi,async route=>{
+    if(intercepted){await remaining;await route.continue();return;}intercepted=true;
+    const response=await route.fetch();expect(response.status()).toBe(200);captured();await held;await route.fulfill({response});
+  });
+  await member.evaluate(()=>window.dispatchEvent(new Event("treffuno:refresh")));await ready;
+  try{
+    const membership=(await (await other.request.get("/api/v1"+base+"/participation")).json());await write(context.request,base+"/members/"+membership.id,{reason:"Synthetic exclusion"},"DELETE",membership.etag);
+    await expect(member.locator(".event-nav")).toHaveCount(0);await expect(member.locator(".chat-log")).toHaveCount(0);
+    const stale=member.waitForResponse(value=>value.url()===origin+eventApi&&value.status()===200);release();await(await stale).finished();
+    await member.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    await expect(member.locator(".event-nav")).toHaveCount(0);await expect(member.getByRole("heading",{name:"S04 gathering "+suffix,exact:true})).toHaveCount(0);
+  }finally{release();resume();}
+  await member.waitForLoadState("networkidle");expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);await other.close();
 });

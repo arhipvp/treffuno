@@ -39,10 +39,10 @@ function useResource<T>(path:string|null,options:Options={}) :Resource<T> {
   const encoded=JSON.stringify(options);
   useEffect(()=>{
     if(!path)return;
-    let alive=true,running=false;
+    let alive=true,running=false,generation=0;
     const refresh=async()=>{
       if(running)return;
-      running=true;
+      running=true;const request=++generation;
       try {
         const result=await api<T>(path,JSON.parse(encoded) as Options);
         if(isPage(result.data)) {
@@ -53,13 +53,13 @@ function useResource<T>(path:string|null,options:Options={}) :Resource<T> {
           }
           result.data.next_cursor=cursor;
         }
-        if(alive)setState({data:result.data,etag:result.etag,error:null,loading:false});
-      }catch(error){if(alive)setState(previous=>({data:error instanceof ApiError&&[401,403,404,410].includes(error.status)?null:previous.data,etag:previous.etag,error,loading:false}));}
+        if(alive&&request===generation)setState({data:result.data,etag:result.etag,error:null,loading:false});
+      }catch(error){if(alive&&request===generation)setState(previous=>({data:error instanceof ApiError&&[401,403,404,410].includes(error.status)?null:previous.data,etag:previous.etag,error,loading:false}));}
       finally{running=false;}
     };
     void refresh();
-    const stop=watchRefresh(refresh,path,()=>{if(alive)setState({data:null,etag:"",error:new ApiError("ACCESS_DENIED",403),loading:false});});
-    return ()=>{alive=false;stop();};
+    const stop=watchRefresh(refresh,path,()=>{generation++;if(alive)setState({data:null,etag:"",error:new ApiError("ACCESS_DENIED",403),loading:false});});
+    return ()=>{alive=false;generation++;stop();};
   },[path,encoded,tick]);
   return {...state,reload:useCallback(()=>setTick(n=>n+1),[]),more:()=>{pages.current++;setTick(n=>n+1);}};
 }
