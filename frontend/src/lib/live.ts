@@ -1,6 +1,6 @@
-import { UpdateFilter } from "./update-filter";
-import { clearDiscussionDrafts } from "./discussion-drafts";
-import { api, ApiError } from "./api";
+import { UpdateFilter } from "./update-filter.ts";
+import { clearDiscussionDrafts } from "./discussion-drafts.ts";
+import { api, ApiError } from "./api.ts";
 
 export type LiveState="connecting"|"live"|"polling";
 let online=false,hasConnection=false;
@@ -30,20 +30,27 @@ export function connectLive(accountId:string,eventId:string|undefined,lost:()=>v
   const resync=async()=>{
     if(gating||stopped||document.visibilityState==="hidden")return;gating=true;
     try{await api(eventId?"/events/"+eventId:"/me");if(!stopped)refreshViews();}
-    catch(error){if(error instanceof ApiError&&error.status===401)authLost();else if(error instanceof ApiError&&[403,404,410].includes(error.status)&&eventId)revokeViews(eventId);}
+    catch(error){
+      if(stopped)return;
+      if(error instanceof ApiError&&error.status===401)authLost();
+      else if(error instanceof ApiError&&[403,404,410].includes(error.status)&&eventId)revokeViews(eventId);
+    }
     finally{gating=false;}
   };
-  const send=(value:unknown)=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify(value));};
   const connect=()=>{
     if(stopped)return;state(attempt?"polling":"connecting");online=false;
-    socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/ws/v1/updates");
-    socket.onopen=()=>{
+    const current=new WebSocket(location.origin.replace(/^http/,"ws")+"/ws/v1/updates");
+    socket=current;
+    const active=()=>!stopped&&socket===current;
+    const send=(value:unknown)=>{if(current.readyState===WebSocket.OPEN)current.send(JSON.stringify(value));};
+    current.onopen=()=>{
+      if(!active())return;
       lastMessage=Date.now();
       send({type:"subscribe",scope:"self",resource_id:accountId,after_revision:after.get("self")??0});
       if(eventId)send({type:"subscribe",scope:"event",resource_id:eventId,after_revision:after.get(eventId)??0});
     };
-    socket.onmessage=event=>{
-      if(stopped)return;lastMessage=Date.now();
+    current.onmessage=event=>{
+      if(!active())return;lastMessage=Date.now();
       let message:Record<string,unknown>;try{message=JSON.parse(event.data);}catch{return;}
       if(message.type==="ping"){send({type:"pong"});return;}
       if(message.type==="subscribed"){
@@ -57,13 +64,14 @@ export function connectLive(accountId:string,eventId:string|undefined,lost:()=>v
         after.set(message.event_id?String(message.event_id):"self",revision);refreshViews();
       }
     };
-    socket.onclose=event=>{
-      online=false;if(stopped)return;
+    current.onclose=event=>{
+      if(!active())return;
+      socket=undefined;online=false;
       if(event.code===4401){authLost();return;}
       state("polling");const delay=Math.min(30,Math.max(1,2**Math.min(attempt++,5)*(0.8+Math.random()*0.4)));
       retry=setTimeout(connect,delay*1000);
     };
-    socket.onerror=()=>{if(!stopped){online=false;state("polling");}};
+    current.onerror=()=>{if(active()){online=false;state("polling");}};
   };
   const focus=()=>void resync();window.addEventListener("focus",focus);document.addEventListener("visibilitychange",focus);
   const fallback=setInterval(()=>{if(!online)void resync();},15000);
