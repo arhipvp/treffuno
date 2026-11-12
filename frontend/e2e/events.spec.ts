@@ -33,7 +33,7 @@ async function verifyAndLogin(page:Page,request:APIRequestContext,locale:Locale,
   const t=copy[locale];
   await page.goto(await emailLink(request,email));
   await page.getByRole("button",{name:t.verify,exact:true}).click();
-  await expect(page.getByRole("status")).toContainText(t.verified);
+  await expect(page.getByRole("status").filter({hasText:t.verified})).toBeVisible();
   await page.getByRole("link",{name:t.login,exact:true}).last().click();
   await page.getByLabel(t.email,{exact:true}).fill(email);
   await page.getByLabel(t.password,{exact:true}).fill(password);
@@ -198,7 +198,7 @@ for(const locale of ["de","en"] as const) {
     await page.getByLabel(t.contactLabel,{exact:true}).fill(label);
     await page.getByLabel(t.note,{exact:true}).fill(note);
     await page.getByRole("button",{name:t.saveContact,exact:true}).click();
-    await expect(page.getByRole("status")).toContainText(t.savedContact);
+    await expect(page.getByRole("status").filter({hasText:t.savedContact})).toBeVisible();
     const contact=page.getByRole("article").filter({has:page.getByRole("heading",{name:label,exact:true})});
     await contact.getByRole("button",{name:t.block,exact:true}).click();
     await page.getByRole("dialog").getByRole("button",{name:t.confirm,exact:true}).click();

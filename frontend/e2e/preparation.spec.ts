@@ -87,6 +87,7 @@ for(const locale of ["de","en"] as const)test(`preparation journey ${locale}`,as
   const task=card(page,"Set the table");await task.getByRole("button",{name:p.assign,exact:true}).click();await page.getByRole("dialog").getByLabel(p.assignee,{exact:true}).selectOption({label:"Synthetic participant"});await confirm(page,locale);
   await memberPage.goto(`/${locale}/events`);await expect(memberPage.getByRole("heading",{name:p.myDuties,exact:true})).toBeVisible();await expect(memberPage.getByText("Set the table",{exact:true})).toBeVisible();
   await memberPage.goto(eventUrl+"/preparation/tasks");const ownTask=card(memberPage,"Set the table");await ownTask.getByRole("button",{name:p.acceptTask,exact:true}).click();await confirm(memberPage,locale);
+  await expect(ownTask).toContainText(` · ${p.accepted}`);
   await ownTask.getByRole("button",{name:p.complete,exact:true}).click();await confirm(memberPage,locale);await expect(ownTask.locator(".status-pill")).toHaveText(p.done);
   await page.reload();await task.getByRole("button",{name:p.reopen,exact:true}).click();await confirm(page,locale,"Synthetic correction");
   await page.getByRole("button",{name:p.create,exact:true}).click();dialog=page.getByRole("dialog");await dialog.getByLabel(p.title,{exact:true}).fill("Direct duty");await dialog.getByLabel(p.assignment,{exact:true}).selectOption("direct");await save(page,locale);
