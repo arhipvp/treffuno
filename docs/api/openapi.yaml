@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Treffuno API
-  version: 0.3.0
-  description: Implemented S01 accounts, S02 event access and S03 collaborative preparation.
-    Later stages remain planned.
+  version: 0.4.0
+  description: Implemented S01 accounts, S02 event access, S03 preparation and S04
+    discussions. Later stages remain planned.
 paths:
   /api/v1/accounts:
     get:
@@ -1978,6 +1978,1072 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/events/{event_id}/channels:
+    get:
+      operationId: listChannels
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 30
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelListDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: createTopic
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/channels/{channel_id}:
+    get:
+      operationId: getChannel
+      parameters:
+      - in: path
+        name: channel_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    patch:
+      operationId: updateChannel
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: channel_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedChannelPatchRequest'
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/channels/{channel_id}/messages:
+    get:
+      operationId: listMessages
+      parameters:
+      - in: query
+        name: anchor_id
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: channel_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 30
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageListDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: sendMessage
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: channel_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/channels/{channel_id}/read:
+    post:
+      operationId: markChannelRead
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: channel_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/comments:
+    get:
+      operationId: listComments
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 30
+      - in: query
+        name: parent_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: parent_type
+        schema:
+          type: string
+          enum:
+          - task
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentListDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: createComment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/comments/{comment_id}:
+    get:
+      operationId: getComment
+      parameters:
+      - in: path
+        name: comment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    patch:
+      operationId: editComment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: comment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBodyRequest'
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    delete:
+      operationId: deleteComment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: comment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/events/{event_id}/complete:
     post:
       operationId: completeEvent
@@ -2027,6 +3093,87 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EventDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/history:
+    get:
+      operationId: getEventHistory
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 30
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryListDTO'
           description: ''
         '401':
           content:
@@ -2969,6 +4116,271 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MemberDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/messages/{message_id}:
+    get:
+      operationId: getMessage
+      parameters:
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: message_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    patch:
+      operationId: editMessage
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: message_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBodyRequest'
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    delete:
+      operationId: deleteMessage
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: message_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageDTO'
           description: ''
         '401':
           content:
@@ -9162,6 +10574,109 @@ components:
       required:
       - items
       - next_cursor
+    ChannelCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+      required:
+      - title
+    ChannelDTO:
+      type: object
+      properties:
+        author_member_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        author_name:
+          type: string
+        author_is_self:
+          type: boolean
+        author_former:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+        etag:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        allowed_actions:
+          type: array
+          items:
+            type: string
+        kind:
+          $ref: '#/components/schemas/ChannelKindEnum'
+        title:
+          type: string
+        state:
+          $ref: '#/components/schemas/ChannelStateEnum'
+        unread_count:
+          type: integer
+      required:
+      - allowed_actions
+      - author_former
+      - author_is_self
+      - author_member_id
+      - author_name
+      - created_at
+      - etag
+      - id
+      - kind
+      - revision
+      - state
+      - title
+      - unread_count
+      - updated_at
+    ChannelKindEnum:
+      enum:
+      - general
+      - topic
+      type: string
+      description: |-
+        * `general` - general
+        * `topic` - topic
+    ChannelListDTO:
+      type: object
+      properties:
+        general:
+          oneOf:
+          - $ref: '#/components/schemas/ChannelDTO'
+          - type: 'null'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelDTO'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+        allowed_actions:
+          type: array
+          items:
+            type: string
+      required:
+      - allowed_actions
+      - general
+      - items
+      - next_cursor
+    ChannelStateEnum:
+      enum:
+      - open
+      - archived
+      type: string
+      description: |-
+        * `open` - open
+        * `archived` - archived
     ClaimDTO:
       type: object
       properties:
@@ -9212,6 +10727,102 @@ components:
       - quantity
       - revision
       - state
+    CommentCreateRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        parent_type:
+          $ref: '#/components/schemas/ParentTypeEnum'
+        parent_id:
+          type: string
+          format: uuid
+      required:
+      - body
+      - parent_id
+      - parent_type
+    CommentDTO:
+      type: object
+      properties:
+        author_member_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        author_name:
+          type: string
+        author_is_self:
+          type: boolean
+        author_former:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+        etag:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        allowed_actions:
+          type: array
+          items:
+            type: string
+        body:
+          type: string
+        deleted:
+          type: boolean
+        edited_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        parent_type:
+          $ref: '#/components/schemas/ParentTypeEnum'
+        parent_id:
+          type: string
+          format: uuid
+      required:
+      - allowed_actions
+      - author_former
+      - author_is_self
+      - author_member_id
+      - author_name
+      - body
+      - created_at
+      - deleted
+      - edited_at
+      - etag
+      - id
+      - parent_id
+      - parent_type
+      - revision
+      - updated_at
+    CommentListDTO:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommentDTO'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+        allowed_actions:
+          type: array
+          items:
+            type: string
+      required:
+      - allowed_actions
+      - items
+      - next_cursor
     ContactCreateRequest:
       type: object
       properties:
@@ -9654,6 +11265,51 @@ components:
           maxLength: 80
       required:
       - response
+    HistoryDTO:
+      type: object
+      properties:
+        id:
+          type: integer
+        action:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        actor_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        actor_name:
+          type: string
+        actor_is_self:
+          type: boolean
+        path:
+          type:
+          - string
+          - 'null'
+      required:
+      - action
+      - actor_id
+      - actor_is_self
+      - actor_name
+      - created_at
+      - id
+      - path
+    HistoryListDTO:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryDTO'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - next_cursor
     IdListRequest:
       type: object
       properties:
@@ -9779,16 +11435,6 @@ components:
       description: |-
         * `auto` - auto
         * `request` - request
-    KindEnum:
-      enum:
-      - date
-      - location
-      - custom
-      type: string
-      description: |-
-        * `date` - date
-        * `location` - location
-        * `custom` - custom
     LinkDTO:
       type: object
       properties:
@@ -9899,6 +11545,111 @@ components:
       required:
       - items
       - next_cursor
+    MessageCreateRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        reply_to_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - body
+    MessageDTO:
+      type: object
+      properties:
+        author_member_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        author_name:
+          type: string
+        author_is_self:
+          type: boolean
+        author_former:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+        etag:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        allowed_actions:
+          type: array
+          items:
+            type: string
+        position:
+          type: integer
+        body:
+          type: string
+        deleted:
+          type: boolean
+        edited_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        channel_id:
+          type: string
+          format: uuid
+        reply_to_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        reply_preview:
+          oneOf:
+          - $ref: '#/components/schemas/ReplyDTO'
+          - type: 'null'
+      required:
+      - allowed_actions
+      - author_former
+      - author_is_self
+      - author_member_id
+      - author_name
+      - body
+      - channel_id
+      - created_at
+      - deleted
+      - edited_at
+      - etag
+      - id
+      - position
+      - reply_preview
+      - reply_to_id
+      - revision
+      - updated_at
+    MessageListDTO:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageDTO'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+        newer_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - newer_cursor
+      - next_cursor
     ModeEnum:
       enum:
       - single
@@ -9951,6 +11702,11 @@ components:
       - id
       - revision
       - state
+    ParentTypeEnum:
+      enum:
+      - task
+      type: string
+      description: '* `task` - task'
     PasswordRequest:
       type: object
       properties:
@@ -9961,6 +11717,13 @@ components:
           maxLength: 128
       required:
       - password
+    PatchedBodyRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
     PatchedBringPatchRequest:
       type: object
       properties:
@@ -9982,6 +11745,15 @@ components:
         note:
           type: string
           maxLength: 2000
+    PatchedChannelPatchRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        state:
+          $ref: '#/components/schemas/ChannelStateEnum'
     PatchedContactPatchRequest:
       type: object
       properties:
@@ -10060,7 +11832,7 @@ components:
           minLength: 1
           maxLength: 200
         kind:
-          $ref: '#/components/schemas/KindEnum'
+          $ref: '#/components/schemas/PollKindEnum'
         mode:
           $ref: '#/components/schemas/ModeEnum'
         options:
@@ -10221,7 +11993,7 @@ components:
           minLength: 1
           maxLength: 200
         kind:
-          $ref: '#/components/schemas/KindEnum'
+          $ref: '#/components/schemas/PollKindEnum'
         mode:
           $ref: '#/components/schemas/ModeEnum'
         options:
@@ -10366,6 +12138,16 @@ components:
           type: string
           default: ''
           maxLength: 2000
+    PollKindEnum:
+      enum:
+      - date
+      - location
+      - custom
+      type: string
+      description: |-
+        * `date` - date
+        * `location` - location
+        * `custom` - custom
     PollList:
       type: object
       properties:
@@ -10699,6 +12481,30 @@ components:
       description: |-
         * `participation` - participation
         * `management` - management
+    ReadDTO:
+      type: object
+      properties:
+        last_message_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        revision:
+          type: integer
+        unread_count:
+          type: integer
+      required:
+      - last_message_id
+      - revision
+      - unread_count
+    ReadRequest:
+      type: object
+      properties:
+        last_message_id:
+          type: string
+          format: uuid
+      required:
+      - last_message_id
     ReasonRequest:
       type: object
       properties:
@@ -10738,6 +12544,35 @@ components:
       - email
       - nickname
       - password
+    ReplyDTO:
+      type: object
+      properties:
+        author_member_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        author_name:
+          type: string
+        author_is_self:
+          type: boolean
+        author_former:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        deleted:
+          type: boolean
+      required:
+      - author_former
+      - author_is_self
+      - author_member_id
+      - author_name
+      - body
+      - deleted
+      - id
     RescheduleInputRequest:
       type: object
       properties:

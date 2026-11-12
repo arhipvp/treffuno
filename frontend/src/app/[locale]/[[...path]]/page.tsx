@@ -12,7 +12,7 @@ export async function generateMetadata({params}:{params:Promise<{locale:string;p
 export default async function Page({params,searchParams}:{params:Promise<{locale:string;path?:string[]}>;searchParams:Promise<{return_to?:string}>}) {
   const {locale,path=[]}=await params;
   const route=path.join("/"),uuid="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
-  const eventRoute=new RegExp("^events/"+uuid+"(?:/(?:edit|settings|people|invitations)|/preparation(?:/(?:program|tasks|polls|bring))?|/invitation/"+uuid+")?$");
+  const eventRoute=new RegExp("^events/"+uuid+"(?:/(?:edit|settings|people|invitations|history)|/preparation(?:/(?:program|polls|bring)|/tasks(?:/"+uuid+")?)?|/chat(?:/"+uuid+")?|/invitation/"+uuid+")?$");
   const linkRoute=new RegExp("^(?:i|join)/"+uuid+"$");
   if(!paths.includes(route)&&!["events/new","contacts"].includes(route)&&!eventRoute.test(route)&&!linkRoute.test(route)) notFound();
   const query=await searchParams;

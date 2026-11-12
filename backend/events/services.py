@@ -72,7 +72,10 @@ def save(obj):
 
 
 def audit(event, actor, action, reference=None):
+    from realtime.events import record_event
+
     EventAudit.objects.create(event=event, actor=actor, action=action, reference=reference)
+    record_event(event, action, reference)
     EventOutbox.objects.create(event=event, kind=action)
 
     def notify():
@@ -184,6 +187,7 @@ def mutation(
     closed=False,
     guard=None,
     replay_transform=None,
+    touch_event=True,
 ):
     require_user(request, verified=True)
     try:
@@ -198,6 +202,9 @@ def mutation(
             raise DomainError("NOT_FOUND", 404)
         user = active_user(request)
         if event:
+            from discussions.services import accepted
+
+            prior_members = accepted(event) if touch_event else {}
             maintain_places(event)
             from preparation.lifecycle import expire_polls
 
@@ -216,12 +223,22 @@ def mutation(
             body = replay_transform(user, event, snapshot["body"]) if replay_transform else snapshot["body"]
             response = respond(body, status=previous.status)
             if snapshot["etag"]:
-                response["ETag"] = snapshot["etag"]
+                response["ETag"] = (
+                    body.get("etag", snapshot["etag"]) if isinstance(body, dict) else snapshot["etag"]
+                )
             response["X-Operation-Id"] = str(previous.operation_id)
             return response
         prior_revision = event.revision if event else None
         response = handler(user, event)
-        if event and event.revision == prior_revision:
+        if event is None:
+            from accounts.services import audit as account_audit
+
+            account_audit(user, operation.split(":", 1)[0])
+        if event and touch_event:
+            from discussions.services import admission
+
+            admission(event, prior_members)
+        if event and touch_event and event.revision == prior_revision:
             save(event)
         oid = uuid.uuid4()
         RequestReplay.objects.filter(account=user, operation=operation, key=key).delete()

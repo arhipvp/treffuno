@@ -13,6 +13,8 @@ def ready(request):
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1 FROM accounts_account LIMIT 1")
             cursor.execute("SELECT 1 FROM events_event LIMIT 1")
+            cursor.execute("SELECT 1 FROM discussions_channel LIMIT 1")
+            cursor.execute("SELECT 1 FROM realtime_realtimeoutbox LIMIT 1")
         valkey().ping()
     except Exception:
         return JsonResponse({"status": "unavailable"}, status=503)

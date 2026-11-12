@@ -6,6 +6,8 @@ import { api, ApiError, type Account, type Session } from "@/lib/api";
 import { copy, type Locale } from "@/lib/i18n";
 import { clearToken, useToken } from "@/lib/token";
 import { localReturn } from "@/lib/safe";
+import LiveUpdates from "./LiveUpdates";
+import { revokeViews, watchRefresh } from "@/lib/live";
 import EventsWorkspace from "./EventsWorkspace";
 
 type Fields=Record<string,string>;
@@ -31,13 +33,15 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
     api<Account>("/me").then(r=>{if(alive){setAccount(r.data);setEtag(r.etag);}})
       .catch(e=>{if(alive&&(!(e instanceof ApiError)||e.status!==401))setConnectionError(true);})
       .finally(()=>{if(alive)setLoaded(true);});
-    return ()=>{alive=false;};
+    const stop=watchRefresh(()=>{void api<Account>("/me").catch(error=>{if(alive&&error instanceof ApiError&&error.status===401){revokeViews();setAccount(null);setSessions([]);}});},"/me",()=>{if(alive){setAccount(null);setSessions([]);}});
+    return ()=>{alive=false;stop();};
   },[]);
   useEffect(()=>{
     let alive=true;
     if(path==="account/sessions"&&account) api<{items:Session[];next_cursor:string|null}>("/me/sessions")
       .then(r=>{if(alive){setSessions(r.data.items);setNextCursor(r.data.next_cursor);}}).catch(()=>{if(alive)setConnectionError(true);});
-    return ()=>{alive=false;};
+    const stop=path==="account/sessions"?watchRefresh(()=>{void api<{items:Session[];next_cursor:string|null}>("/me/sessions").then(r=>{if(alive){setSessions(r.data.items);setNextCursor(r.data.next_cursor);}}).catch(()=>{});},"/me/sessions"):()=>{};
+    return ()=>{alive=false;stop();};
   },[path,account]);
   function describe(e:unknown) {
     if(!(e instanceof ApiError)) return t.network;
@@ -155,7 +159,7 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
     <aside className="panel side-panel"><span className="avatar">{account.display_name.slice(0,1).toUpperCase()}</span><h2>{account.display_name}</h2><p>@{account.nickname}</p><p className="private-email">{account.email}</p>
       <Link className="button secondary" href={url("account/sessions")}>{t.sessions} →</Link>
       <button className="button secondary" disabled={pending} onClick={()=>void perform(async()=>{
-        await api("/auth/logout",{method:"POST",body:{}});setAccount(null);router.push(url(""));
+        await api("/auth/logout",{method:"POST",body:{}});revokeViews();setAccount(null);router.push(url(""));
       })}>{t.logout}</button>
       <details><summary>{t.emailChange}</summary><p>{t.emailChangeHint}</p><form onSubmit={e=>submit(e,async fd=>{
         await api("/auth/reauthenticate",{method:"POST",body:{password:value(fd,"current_password")}});
@@ -207,10 +211,11 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
           if(token&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.button===0){e.preventDefault();router.push(otherPath);}
         }}>{other.toUpperCase()}</Link>
         {account?<><Link href={url("account")} className="nav-account">{t.account}</Link><button className="nav-logout" disabled={pending} onClick={()=>void perform(async()=>{
-          await api("/auth/logout",{method:"POST",body:{}});setAccount(null);router.push(url(""));
+          await api("/auth/logout",{method:"POST",body:{}});revokeViews();setAccount(null);router.push(url(""));
         })}>{t.logout}</button></>:<Link className="button nav-button" href={url("auth/login")}>{t.login}</Link>}
       </nav></header>
     {account?.email_verified&&<nav className="workspace-nav" aria-label={locale==="de"?"Persönlicher Bereich":"Personal space"}><Link href={url("events")}>{t.events}</Link><Link href={url("contacts")}>{locale==="de"?"Kontakte":"Contacts"}</Link></nav>}
+    {account?.email_verified&&<LiveUpdates accountId={account.id} eventId={path.includes("/invitation/")?undefined:path.match(/^events\/([a-f0-9-]{36})/i)?.[1].toLowerCase()} locale={locale} onLost={()=>{setAccount(null);setSessions([]);}}/>}
     <main id="main">{content}</main><footer><Link className="footer-brand" href={url("")}>treffuno.</Link><p>{t.footer}</p><Link href={url("help")}>{t.help}</Link></footer></>;
 }
 function Example({locale,compact=false}:{locale:Locale;compact?:boolean}) {

@@ -97,10 +97,19 @@ class EventsView(BaseView):
             limit("event-create", str(user.pk), 50, 86400)
             event = Event.objects.create(owner=user, **value)
             Membership.objects.create(event=event, account=user, state="accepted", rsvp="yes")
+            from discussions.services import initialize
+
+            initialize(event)
             d.audit(event, user, "event.created")
             return d.respond(d.event_data(event, user), event, status=201)
 
-        return d.mutation(request, "createEvent", create, permission=None)
+        def replay(user, event, body):
+            current = Event.objects.filter(pk=body["id"]).first()
+            if not current:
+                raise DomainError("NOT_FOUND", 404)
+            return d.event_data(current, user)
+
+        return d.mutation(request, "createEvent", create, permission=None, replay_transform=replay)
 
 
 class EventView(BaseView):
@@ -959,6 +968,13 @@ def contact_data(contact, user):
     }
 
 
+def contact_replay(user, event, body):
+    current = PersonalContact.objects.filter(pk=body["id"], owner=user).first()
+    if not current:
+        raise DomainError("NOT_FOUND", 404)
+    return contact_data(current, user)
+
+
 class ContactsView(BaseView):
     @extend_schema(operation_id="listContacts", parameters=[CURSOR], responses={200: s.ContactList, **ERRORS})
     def get(self, request):
@@ -993,7 +1009,7 @@ class ContactsView(BaseView):
             )
             return d.respond(contact_data(contact, user), contact, status=201)
 
-        return d.mutation(request, "createContact", create, permission=None)
+        return d.mutation(request, "createContact", create, permission=None, replay_transform=contact_replay)
 
 
 class ContactView(BaseView):
@@ -1033,7 +1049,13 @@ class ContactView(BaseView):
             d.save(contact)
             return d.respond(contact_data(contact, user), contact)
 
-        return d.mutation(request, "deleteContact" if delete else "updateContact", action, permission=None)
+        return d.mutation(
+            request,
+            "deleteContact" if delete else "updateContact",
+            action,
+            permission=None,
+            replay_transform=None if delete else contact_replay,
+        )
 
 
 class SuggestionsView(BaseView):
@@ -1106,9 +1128,19 @@ class BlocksView(BaseView):
             block, _ = BlockRule.objects.get_or_create(
                 account=user, organizer_id=organizer, scope=value["scope"]
             )
+            if organizer:
+                from realtime.events import record_self_many
+
+                record_self_many([user.pk, organizer])
             return d.respond(s.BlockDTO(block).data, block, status=201)
 
-        return d.mutation(request, "blockOrganizer", create, permission=None)
+        def replay(user, event, body):
+            current = BlockRule.objects.filter(pk=body["id"], account=user).first()
+            if not current:
+                raise DomainError("NOT_FOUND", 404)
+            return s.BlockDTO(current).data
+
+        return d.mutation(request, "blockOrganizer", create, permission=None, replay_transform=replay)
 
 
 class BlockView(BaseView):
@@ -1125,6 +1157,10 @@ class BlockView(BaseView):
             if not block:
                 raise DomainError("NOT_FOUND", 404)
             d.match(request, block)
+            if block.organizer_id:
+                from realtime.events import record_self_many
+
+                record_self_many([user.pk, block.organizer_id])
             block.delete()
             return Response({"ok": True})
 

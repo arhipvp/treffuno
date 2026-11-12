@@ -2,8 +2,14 @@ import type { components } from "./api-schema";
 export type Account = components["schemas"]["Account"];
 export type Session = components["schemas"]["Session"];
 export class ApiError extends Error {
-  constructor(public code: string, public status: number, public fields: {field:string;code:string}[] = []) {
+  code: string;
+  status: number;
+  fields: {field:string;code:string}[];
+  constructor(code: string, status: number, fields: {field:string;code:string}[] = []) {
     super(code);
+    this.code = code;
+    this.status = status;
+    this.fields = fields;
   }
 }
 export async function api<T>(path: string, options: {method?:string; body?:unknown; etag?:string; key?:string; headers?:Record<string,string>} = {}) {

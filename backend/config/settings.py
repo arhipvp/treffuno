@@ -28,6 +28,8 @@ INSTALLED_APPS = [
     "accounts",
     "events",
     "preparation",
+    "discussions",
+    "realtime",
 ]
 MIDDLEWARE = [
     "accounts.middleware.RequestIdMiddleware",
@@ -87,7 +89,9 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_ROUTES = {"realtime.tasks.publish_pending": {"queue": "realtime"}}
 CELERY_BEAT_SCHEDULE = {
+    "realtime-recovery": {"task": "realtime.tasks.publish_pending", "schedule": 5.0},
     "event-maintenance": {"task": "events.tasks.maintain_events", "schedule": 60.0},
     "deliver-auth-mail": {"task": "accounts.tasks.deliver_pending", "schedule": 5.0},
     "cleanup-auth": {"task": "accounts.tasks.cleanup_auth", "schedule": 3600.0},
@@ -132,9 +136,9 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Treffuno API",
-    "VERSION": "0.3.0",
+    "VERSION": "0.4.0",
     "DESCRIPTION": (
-        "Implemented S01 accounts, S02 event access and S03 collaborative preparation. "
+        "Implemented S01 accounts, S02 event access, S03 preparation and S04 discussions. "
         "Later stages remain planned."
     ),
     "OAS_VERSION": "3.1.0",
@@ -144,6 +148,9 @@ SPECTACULAR_SETTINGS = {
         "DstFoldEnum": [(0, 0), (1, 1)],
         "EventRoleEnum": ["coorganizer", "participant"],
         "TaskStateEnum": ["open", "in_progress", "done", "cancelled"],
+        "ChannelStateEnum": ["open", "archived"],
+        "ChannelKindEnum": ["general", "topic"],
+        "PollKindEnum": ["date", "location", "custom"],
     },
 }
 LANGUAGE_CODE = "de"

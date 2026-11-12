@@ -47,13 +47,13 @@ for(const locale of ["de","en"] as const) {
     const verify=await mailLink(request,email,"/auth/verify");
     await page.goto(verify);
     await page.getByRole("button",{name:t.verify,exact:true}).click();
-    await expect(page.getByRole("status")).toContainText(t.verified);
+    await expect(page.getByRole("status").filter({hasText:t.verified})).toBeVisible();
     await expect(page).not.toHaveURL(/#token=/);
     await login(page,locale,email);
     await page.goto(`/${locale}/account`);
     await page.getByLabel(t.displayName,{exact:true}).fill("S01 persistence marker");
     await page.getByLabel(t.displayName,{exact:true}).press("Enter");
-    await expect(page.getByRole("status")).toContainText(t.changed);
+    await expect(page.getByRole("status").filter({hasText:t.changed})).toBeVisible();
     await page.reload();
     await expect(page.getByLabel(t.displayName,{exact:true})).toHaveValue("S01 persistence marker");
     await page.screenshot({path:`test-results/${info.project.name}-${locale}-profile.png`,fullPage:true});
@@ -62,10 +62,10 @@ for(const locale of ["de","en"] as const) {
     await page.getByLabel(t.newEmail,{exact:true}).fill(changedEmail);
     await page.getByLabel(t.currentPassword,{exact:true}).fill(password);
     await page.getByRole("button",{name:t.send,exact:true}).click();
-    await expect(page.getByRole("status")).toContainText(t.sent);
+    await expect(page.getByRole("status").filter({hasText:t.sent})).toBeVisible();
     await page.goto(await mailLink(request,changedEmail,"/auth/verify"));
     await page.getByRole("button",{name:t.verify,exact:true}).click();
-    await expect(page.getByRole("status")).toContainText(t.verified);
+    await expect(page.getByRole("status").filter({hasText:t.verified})).toBeVisible();
     await login(page,locale,changedEmail);
     // A second independent browser session can be revoked by the account owner.
     const other=await page.context().browser()!.newContext();
@@ -85,13 +85,13 @@ for(const locale of ["de","en"] as const) {
     await page.goto(`/${locale}/auth/forgot`);
     await page.getByLabel(t.email,{exact:true}).fill(changedEmail);
     await page.getByRole("button",{name:t.send,exact:true}).click();
-    await expect(page.getByRole("status")).toContainText(t.sent);
+    await expect(page.getByRole("status").filter({hasText:t.sent})).toBeVisible();
     await page.goto(await mailLink(request,changedEmail,"/auth/reset"));
     const newPassword="New!Copper#Mountain49";
     await page.getByLabel(t.password,{exact:true}).fill(newPassword);
     await page.getByLabel(t.confirmPassword,{exact:true}).fill(newPassword);
     await page.getByRole("button",{name:t.reset,exact:true}).click();
-    await expect(page.getByRole("status")).toContainText(t.resetDone);
+    await expect(page.getByRole("status").filter({hasText:t.resetDone})).toBeVisible();
     await login(page,locale,changedEmail,newPassword);
     await page.goto(`/${locale}/account/sessions`);
     await page.getByRole("button",{name:t.endSession,exact:true}).click();
