@@ -41,9 +41,13 @@ def write(event, user, permission="discussions.write"):
 
 
 def parent(event, user, parent_type, identifier, lock=False):
+    read(event, user)
+    if parent_type == "cost_item":
+        from finances.access import read_cost
+
+        return read_cost(event, user, identifier, lock=lock, workspace_only=True)
     if parent_type != "task":
         raise DomainError("FEATURE_GATED", 422)
-    read(event, user)
     p.read(event, user, "tasks")
     query = Task.objects.filter(event=event, pk=identifier, deleted=False)
     if lock:
@@ -72,14 +76,14 @@ def text_record(event, user, kind, identifier, lock=False):
     value = (
         query.select_related("channel__event", "author__account", "reply_to__author__account").first()
         if kind == "message"
-        else query.select_related("event", "task", "author__account").first()
+        else query.select_related("event", "task", "cost_item", "author__account").first()
     )
     if not value:
         raise DomainError("NOT_FOUND", 404)
     if kind == "message":
         channel(event, user, value.channel_id, lock)
     else:
-        parent(event, user, "task", value.task_id, lock)
+        parent(event, user, value.parent_type, value.parent_id, lock)
     if lock:
         value = model.objects.select_for_update().get(pk=identifier)
     return value
@@ -103,7 +107,7 @@ def text_action(item, user, delete=False, check_state=True):
     event = item.event
     write(event, user, None)
     if isinstance(item, Comment):
-        p.write(event, user, "tasks")
+        p.write(event, user, item.parent_module)
     if item.deleted and check_state:
         raise DomainError("RECORD_DELETED", 409)
     if delete and moderator(event, user):

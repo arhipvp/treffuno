@@ -17,7 +17,7 @@ class MessageCreate(Body):
 
 
 class CommentCreate(Body):
-    parent_type = d.ChoiceField(choices=["task"])
+    parent_type = d.ChoiceField(choices=["task", "cost_item"])
     parent_id = d.UUIDField()
 
 
@@ -86,7 +86,7 @@ class CommentDTO(BaseDTO):
     body = d.CharField()
     deleted = d.BooleanField()
     edited_at = d.DateTimeField(allow_null=True)
-    parent_type = d.ChoiceField(choices=["task"])
+    parent_type = d.ChoiceField(choices=["task", "cost_item"])
     parent_id = d.UUIDField()
 
 

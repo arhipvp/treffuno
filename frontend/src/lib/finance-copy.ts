@@ -1,0 +1,68 @@
+import type { Locale } from "./i18n";
+
+const en = {
+  costs: "Expenses", balances: "Balances", statements: "My statements", transfers: "Transfers",
+  history: "Expense history", ungrouped: "Ungrouped", groups: "Expense groups", empty: "No entries yet.",
+  planned: "Planned", paid: "Paid", voided: "Voided", estimate: "Estimate", amount: "Amount",
+  actual: "Amount paid", title: "Title", note: "Note", group: "Group", task: "Linked task", date: "Date",
+  payer: "Paid by", split: "Split method", equal: "Equal shares", exact: "Exact amounts",
+  weights: "Weights", percent: "Percentages", sharePeople: "Include in the split", weight: "Weight", percentValue: "Percent",
+  create_plan: "Plan an expense", create_paid: "Record an expense", create_group: "Add group", sort: "Order",
+  edit: "Edit", delete: "Delete", pay: "Record payment", revise: "Correct expense", void: "Void expense",
+  confirm_payer: "Confirm payment and split", approve: "Approve share", dispute: "Dispute share", reason: "Reason",
+  pending: "Pending", approved: "Approved", disputed: "Disputed", superseded: "Superseded",
+  confirmed: "Confirmed", rejected: "Rejected", cancelled: "Cancelled", draft: "Draft",
+  voided_by_correction: "Voided after correction", immediate: "Approve shares immediately", confirm: "Confirm",
+  confirmShares: "Each person approves their share", sharePolicy: "Share confirmation",
+  createRight: "Create expenses", editRight: "Edit others’ expenses", otherRight: "Record for another payer", viewRight: "Expense visibility",
+  all: "All", own: "Own", none: "None",
+  record_transfer: "Record a transfer", draft_transfer: "Prepare a transfer", submit: "Submit transfer", cancel: "Cancel",
+  reject: "Reject", request_correction: "Request correction", respond_correction: "Respond to correction",
+  receiver: "Recipient", sender: "Sender", overpayment: "I confirm the actual transfer exceeds the current balance for this pair.",
+  external: "Transfer money outside Treffuno. Record it here once it has been sent.",
+  duplicate: "Another transfer for this pair was already pending.", incomplete: "Pending or disputed entries can still change these balances.",
+  creditors: "To receive", debtors: "To pay", settled: "Settled", recommendations: "Suggested transfers",
+  former: "Former participant", anonymous: "Participant", you: "You", shares: "Shares", participants: "Participants",
+  loading: "Loading…", denied: "This entry is unavailable.", save: "Save", close: "Close", more: "Load more",
+  saved: "Saved", generic: "Check the details and try again.", conflict: "This entry changed. Review the current version before trying again.",
+  reload: "Review current version", latest: "Current version", mismatch: "The shares must add up to the amount or 100%.",
+  noPeople: "Choose at least one participant.", unavailablePerson: "A selected participant is no longer eligible.",
+  paymentLimit: "This exceeds the current balance for this pair. Confirm the overpayment to continue.",
+  amountError: "Enter a valid amount in EUR.", noPayment: "Balance based on confirmed shares and received transfers.",
+};
+
+export function financeCopy(locale: Locale): typeof en {
+  if (locale === "en") return en;
+  return {
+    costs: "Ausgaben", balances: "Salden", statements: "Meine Abrechnungen", transfers: "Überweisungen",
+    history: "Ausgabenverlauf", ungrouped: "Ohne Gruppe", groups: "Ausgabengruppen", empty: "Noch keine Einträge.",
+    planned: "Geplant", paid: "Bezahlt", voided: "Storniert", estimate: "Schätzung", amount: "Betrag",
+    actual: "Bezahlter Betrag", title: "Titel", note: "Notiz", group: "Gruppe", task: "Verknüpfte Aufgabe", date: "Datum",
+    payer: "Bezahlt von", split: "Aufteilung", equal: "Gleiche Anteile", exact: "Genaue Beträge",
+    weights: "Gewichtung", percent: "Prozent", sharePeople: "An der Aufteilung beteiligen", weight: "Gewicht", percentValue: "Prozent",
+    create_plan: "Ausgabe planen", create_paid: "Ausgabe erfassen", create_group: "Gruppe hinzufügen", sort: "Reihenfolge",
+    edit: "Bearbeiten", delete: "Löschen", pay: "Zahlung erfassen", revise: "Ausgabe korrigieren", void: "Ausgabe stornieren",
+    confirm_payer: "Zahlung und Aufteilung bestätigen", approve: "Anteil bestätigen", dispute: "Anteil beanstanden", reason: "Begründung",
+    pending: "Ausstehend", approved: "Bestätigt", disputed: "Beanstandet", superseded: "Ersetzt",
+    confirmed: "Bestätigt", rejected: "Abgelehnt", cancelled: "Abgebrochen", draft: "Entwurf",
+    voided_by_correction: "Nach Korrektur storniert", immediate: "Anteile sofort bestätigen", confirm: "Bestätigen",
+    confirmShares: "Jede Person bestätigt ihren Anteil", sharePolicy: "Bestätigung der Anteile",
+    createRight: "Ausgaben erfassen", editRight: "Fremde Ausgaben bearbeiten", otherRight: "Für andere Zahlende erfassen", viewRight: "Sichtbarkeit der Ausgaben",
+    all: "Alle", own: "Eigene", none: "Keine",
+    record_transfer: "Überweisung erfassen", draft_transfer: "Überweisung vorbereiten", submit: "Überweisung einreichen", cancel: "Abbrechen",
+    reject: "Ablehnen", request_correction: "Korrektur beantragen", respond_correction: "Auf Korrektur antworten",
+    receiver: "Empfangende Person", sender: "Sendende Person", overpayment: "Ich bestätige, dass die tatsächliche Überweisung den aktuellen Ausgleichsbetrag übersteigt.",
+    external: "Überweise das Geld außerhalb von Treffuno. Erfasse die Überweisung hier, sobald du sie ausgeführt hast.",
+    duplicate: "Für dieses Paar war bereits eine Überweisung ausstehend.", incomplete: "Ausstehende oder beanstandete Einträge können diese Salden noch ändern.",
+    creditors: "Zu erhalten", debtors: "Zu zahlen", settled: "Ausgeglichen", recommendations: "Vorgeschlagene Überweisungen",
+    former: "Frühere Teilnahme", anonymous: "Teilnehmende Person", you: "Du", shares: "Anteile", participants: "Teilnehmende",
+    loading: "Lädt…", denied: "Dieser Eintrag ist nicht verfügbar.", save: "Speichern", close: "Schließen", more: "Mehr laden",
+    saved: "Gespeichert", generic: "Prüfe die Angaben und versuche es erneut.", conflict: "Der Eintrag wurde geändert. Prüfe die aktuelle Fassung vor dem erneuten Speichern.",
+    reload: "Aktuelle Fassung prüfen", latest: "Aktuelle Fassung", mismatch: "Die Anteile müssen zusammen dem Betrag oder 100 % entsprechen.",
+    noPeople: "Wähle mindestens eine Person aus.", unavailablePerson: "Eine ausgewählte Person kann nicht mehr einbezogen werden.",
+    paymentLimit: "Der Betrag übersteigt den aktuellen Ausgleichsbetrag. Bestätige die Überzahlung, um fortzufahren.",
+    amountError: "Gib einen gültigen EUR-Betrag ein.", noPayment: "Der Saldo basiert auf bestätigten Anteilen und eingegangenen Überweisungen.",
+  };
+}
+
+export type FinanceCopy = ReturnType<typeof financeCopy>;

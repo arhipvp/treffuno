@@ -14,6 +14,7 @@ COPY --chown=app:app backend/accounts ./accounts
 COPY --chown=app:app backend/events ./events
 COPY --chown=app:app backend/preparation ./preparation
 COPY --chown=app:app backend/discussions ./discussions
+COPY --chown=app:app backend/finances ./finances
 COPY --chown=app:app backend/realtime ./realtime
 COPY --chown=app:app backend/config ./config
 COPY --chown=app:app backend/manage.py ./manage.py

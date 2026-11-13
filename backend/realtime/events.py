@@ -65,6 +65,21 @@ def record_self(account_id):
 
 
 @transaction.atomic
+def record_finance(event, resource_type, resource_id, members):
+    from events.models import Membership
+
+    recipients = Membership.objects.filter(event=event, pk__in=members).exclude(account_id=None)
+    RealtimeOutbox.objects.create(
+        event_id=event.pk,
+        resource_type=resource_type,
+        resource_id=resource_id,
+        revision=clock("event", event.pk),
+        recipient_ids=[str(identifier) for identifier in recipients.values_list("account_id", flat=True)],
+    )
+    wake()
+
+
+@transaction.atomic
 def record_self_many(account_ids):
     # Cross-account discovery changes take clocks in one order, so two mutual
     # block operations cannot deadlock while holding their own Account locks.

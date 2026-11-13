@@ -19,7 +19,7 @@ from .models import Channel, Comment, DiscussionState, Message
 
 PAGE_SIZE = OpenApiParameter("page_size", {"type": "integer", "minimum": 1, "maximum": 100, "default": 30})
 ANCHOR = OpenApiParameter("anchor_id", OpenApiTypes.UUID)
-PARENT_TYPE = OpenApiParameter("parent_type", str, required=True, enum=["task"])
+PARENT_TYPE = OpenApiParameter("parent_type", str, required=True, enum=["task", "cost_item"])
 PARENT_ID = OpenApiParameter("parent_id", OpenApiTypes.UUID, required=True)
 
 
@@ -328,12 +328,13 @@ class Comments(BaseView):
     def get(self, request, event_id):
         user, event = read_event(request, event_id)
         target = self.target(request, event, user)
-        query = Comment.objects.filter(task=target).select_related("event", "task", "author__account")
+        field, module = self.parent_fields(request.query_params.get("parent_type"))
+        query = Comment.objects.filter(**{field: target}).select_related("event", "author__account")
         value = c.page(request, query, scope(user, event, str(target.pk)), lambda row: dto.text(row, user))
         value["allowed_actions"] = (
             ["create"]
             if dto.mutable(event, user)
-            and event.modules.get("tasks")
+            and event.modules.get(module)
             and c.p.rights(event, user).get("discussions.write")
             else []
         )
@@ -352,13 +353,15 @@ class Comments(BaseView):
             values = parse(s.CommentCreate, request)
             box["parent"] = c.parent(event, user, values["parent_type"], values["parent_id"], True)
             c.write(event, user)
-            c.p.write(event, user, "tasks")
+            field, module = self.parent_fields(values["parent_type"])
+            c.p.write(event, user, module)
+            box["field"] = field
             box["body"] = values["body"]
 
         def handler(user, event):
             limit("discussion-send", str(user.pk), 60, 60)
             value = Comment.objects.create(
-                event=event, task=box["parent"], body=box["body"], author=c.p.member(event, user)
+                event=event, body=box["body"], author=c.p.member(event, user), **{box["field"]: box["parent"]}
             )
             c.change(event, user, "comment.created", value)
             return d.respond(dto.text(value, user), value, status=201)
@@ -371,6 +374,10 @@ class Comments(BaseView):
             handler,
             lambda user, event, body: dto.text(c.text_record(event, user, "comment", body["id"]), user),
         )
+
+    @staticmethod
+    def parent_fields(kind):
+        return ("cost_item", "finances") if kind == "cost_item" else ("task", "tasks")
 
 
 class History(BaseView):

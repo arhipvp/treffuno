@@ -254,6 +254,7 @@ class EventDTO(d.ModelSerializer):
     etag = d.SerializerMethodField()
     my_membership = MemberDTO()
     allowed_actions = d.ListField(child=d.CharField())
+    finance_scope = d.ChoiceField(choices=["none", "own", "all"])
     occupied_seats = d.IntegerField()
     ownership_candidate = d.BooleanField()
 
@@ -285,6 +286,7 @@ class EventDTO(d.ModelSerializer):
             "cancellation_reason",
             "my_membership",
             "allowed_actions",
+            "finance_scope",
             "occupied_seats",
             "ownership_candidate",
             "capacity",

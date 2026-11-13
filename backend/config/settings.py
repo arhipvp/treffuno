@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "events",
     "preparation",
     "discussions",
+    "finances",
     "realtime",
 ]
 MIDDLEWARE = [
@@ -151,6 +152,18 @@ SPECTACULAR_SETTINGS = {
         "ChannelStateEnum": ["open", "archived"],
         "ChannelKindEnum": ["general", "topic"],
         "PollKindEnum": ["date", "location", "custom"],
+        "SharePolicyEnum": ["confirm", "immediate"],
+        "CostStateEnum": ["planned", "paid", "voided"],
+        "ExpenseShareStateEnum": ["pending", "approved", "disputed"],
+        "TransferStateEnum": [
+            "draft",
+            "pending",
+            "confirmed",
+            "rejected",
+            "cancelled",
+            "voided_by_correction",
+        ],
+        "TransferCorrectionStateEnum": ["pending", "confirmed", "rejected"],
     },
 }
 LANGUAGE_CODE = "de"

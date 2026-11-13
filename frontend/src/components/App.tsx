@@ -9,6 +9,8 @@ import { localReturn } from "@/lib/safe";
 import LiveUpdates from "./LiveUpdates";
 import { revokeViews, watchRefresh } from "@/lib/live";
 import EventsWorkspace from "./EventsWorkspace";
+import { PersonalFinances } from "./FinanceWorkspace";
+import { financeCopy } from "@/lib/finance-copy";
 
 type Fields=Record<string,string>;
 export default function App({locale,path,returnTo}:{locale:Locale;path:string;returnTo?:string}) {
@@ -27,7 +29,7 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
   const [nextCursor,setNextCursor]=useState<string|null>(null);
   const token=useToken(path);
   const url=(p:string)=>"/"+locale+(p?"/"+p:"");
-  const protectedPage=path==="account"||path==="account/sessions"||path.startsWith("events")||path==="contacts";
+  const protectedPage=path==="account"||path==="account/sessions"||path.startsWith("account/finances")||path.startsWith("events")||path==="contacts";
   useEffect(()=>{
     let alive=true;
     api<Account>("/me").then(r=>{if(alive){setAccount(r.data);setEtag(r.etag);}})
@@ -181,6 +183,9 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
         setSessions(items=>[...items,...r.data.items]);setNextCursor(r.data.next_cursor);
       })}>{locale==="de"?"Weitere laden":"Load more"}</button>}
       <Link className="text-link" href={url("account")}>← {t.account}</Link></div></section>;
+  else if(path.startsWith("account/finances")) content=<section className="account-page">
+    {account?.email_verified?<PersonalFinances path={path} locale={locale}/>:<p className="notice warning">{t.verifyPending}</p>}
+  </section>;
   else if((path.startsWith("events")||path==="contacts")&&account?.email_verified||path.startsWith("i/")||path.startsWith("join/")) content=<EventsWorkspace locale={locale} path={path} account={account} token={token}/>;
   else if((path.startsWith("events")||path==="contacts")&&account) content=<section className="account-page">
     {heading(t.welcome+", "+account.display_name+".",t.dashboardIntro)}
@@ -214,7 +219,7 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
           await api("/auth/logout",{method:"POST",body:{}});revokeViews();setAccount(null);router.push(url(""));
         })}>{t.logout}</button></>:<Link className="button nav-button" href={url("auth/login")}>{t.login}</Link>}
       </nav></header>
-    {account?.email_verified&&<nav className="workspace-nav" aria-label={locale==="de"?"Persönlicher Bereich":"Personal space"}><Link href={url("events")}>{t.events}</Link><Link href={url("contacts")}>{locale==="de"?"Kontakte":"Contacts"}</Link></nav>}
+    {account?.email_verified&&<nav className="workspace-nav" aria-label={locale==="de"?"Persönlicher Bereich":"Personal space"}><Link href={url("events")}>{t.events}</Link><Link href={url("contacts")}>{locale==="de"?"Kontakte":"Contacts"}</Link><Link href={url("account/finances")}>{financeCopy(locale).statements}</Link></nav>}
     {account?.email_verified&&<LiveUpdates accountId={account.id} eventId={path.includes("/invitation/")?undefined:path.match(/^events\/([a-f0-9-]{36})/i)?.[1].toLowerCase()} locale={locale} onLost={()=>{setAccount(null);setSessions([]);}}/>}
     <main id="main">{content}</main><footer><Link className="footer-brand" href={url("")}>treffuno.</Link><p>{t.footer}</p><Link href={url("help")}>{t.help}</Link></footer></>;
 }

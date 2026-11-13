@@ -69,7 +69,7 @@ def text(item, user):
     event = item.event
     _, rights = context(event, user)
     actions = []
-    mutable_parent = mutable(event, user) and (is_message or event.modules.get("tasks"))
+    mutable_parent = mutable(event, user) and (is_message or event.modules.get(item.parent_module))
     writable = (
         mutable_parent
         and rights.get("discussions.write")
@@ -108,7 +108,7 @@ def text(item, user):
             else None,
         )
     else:
-        value.update(parent_type="task", parent_id=item.task_id)
+        value.update(parent_type=item.parent_type, parent_id=item.parent_id)
     return value
 
 
@@ -195,10 +195,30 @@ CONTENT_ACTIONS = {
     "comment.deleted",
 }
 
+FINANCE_ACTIONS = {
+    "expense_group.created",
+    "expense_group.updated",
+    "expense_group.deleted",
+    "cost_item.created",
+    "cost_item.updated",
+    "cost_item.deleted",
+    "cost_item.paid",
+    "cost_item.revised",
+    "cost_item.voided",
+    "cost_item.payer_confirmed",
+    "cost_item.share_responded",
+    "transfer.created",
+    "transfer.submitTransfer",
+    "transfer.respondTransfer",
+    "transfer.cancelTransfer",
+    "transfer.requestTransferCorrection",
+    "transfer.respondTransferCorrection",
+}
+
 
 def history(row, event, user):
     member, rights = context(event, user)
-    if row.action not in CONTENT_ACTIONS | EVENT_ACTIONS | PRIVATE_ACTIONS | MEMBER_ACTIONS:
+    if row.action not in CONTENT_ACTIONS | EVENT_ACTIONS | PRIVATE_ACTIONS | MEMBER_ACTIONS | FINANCE_ACTIONS:
         return None
     kind = row.action.split(".", 1)[0]
     link = None
@@ -212,13 +232,26 @@ def history(row, event, user):
             s.read(event, user)
             if kind == "comment":
                 record = s.text_record(event, user, kind, row.reference)
-                link = f"events/{event.pk}/preparation/tasks/{record.task_id}"
+                segment = "preparation/tasks" if record.task_id else "costs"
+                link = f"events/{event.pk}/{segment}/{record.parent_id}"
             elif kind == "message":
                 record = s.text_record(event, user, kind, row.reference)
                 link = f"events/{event.pk}/chat/{record.channel_id}"
             else:
                 s.channel(event, user, row.reference)
                 link = f"events/{event.pk}/chat/{row.reference}"
+        elif row.action in FINANCE_ACTIONS:
+            from finances import access as finance
+
+            scope = finance.require_workspace(event, member)
+            if kind == "cost_item":
+                finance.read_cost(event, user, row.reference, workspace_only=True)
+                link = f"events/{event.pk}/costs/{row.reference}"
+            elif kind == "transfer":
+                finance.read_transfer(event, user, row.reference)
+                link = f"events/{event.pk}/transfers/{row.reference}"
+            elif scope == "all":
+                link = f"events/{event.pk}/costs"
         elif row.action in EVENT_ACTIONS:
             link = f"events/{event.pk}"
         elif row.action in PRIVATE_ACTIONS and rights.get("members.invite"):
