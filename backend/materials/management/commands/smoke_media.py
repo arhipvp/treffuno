@@ -96,9 +96,9 @@ class Command(BaseCommand):
                 self.stdout.write("Media worker recovered the SQL task and removed its quarantine copy.")
                 return
             if item.state == "rejected":
-                break
+                raise CommandError(f"Recovered media job was rejected: {item.failure}")
             sleep(1)
-        raise CommandError("Media worker did not recover the synthetic job after restart")
+        raise CommandError(f"Media worker did not recover the synthetic job after restart: {item.state}")
 
     def check_persistence(self):
         from materials.models import AlbumPhoto

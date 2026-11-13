@@ -30,6 +30,14 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
+      - name: Reserve disk headroom for private file checks
+        run: |
+          # The test uses the same 20% free-space guard as the application.
+          # These preinstalled SDKs are unused on this disposable hosted runner.
+          if [ "$(df -P /var/lib/docker | awk 'NR == 2 {gsub(/%/, "", $5); print $5}')" -ge 70 ]; then
+            sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          fi
+          df -h /var/lib/docker
       - name: Full isolated verification
         run: python3 ops/verify.py
       - name: Failure diagnostics (no request bodies or mail contents)
