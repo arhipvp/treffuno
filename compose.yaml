@@ -43,6 +43,10 @@ services:
     networks: [internal]
   backend:
     <<: *backend
+    volumes:
+      - media-quarantine:/media/private/quarantine
+      - media-ready:/media/private/ready
+      - media-derivatives:/media/private/derivatives
     depends_on:
       db: {condition: service_healthy}
       valkey: {condition: service_healthy}
@@ -63,6 +67,32 @@ services:
     <<: *backend
     command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --concurrency, "1", -Q, realtime]
     depends_on: {backend: {condition: service_healthy}}
+  media:
+    <<: *backend
+    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --concurrency, "1", -Q, media]
+    volumes:
+      - media-quarantine:/media/private/quarantine
+      - media-ready:/media/private/ready
+      - media-derivatives:/media/private/derivatives
+    mem_limit: 768m
+    tmpfs: [/tmp:size=128m]
+    depends_on: {backend: {condition: service_healthy}}
+  scanner:
+    image: clamav/clamav:1.4@sha256:cbc30de94b6e9b33ac14136ff45306cee02a1f9ae522394a3cc5b9215d1affe9
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        chown -R clamav:clamav /var/lib/clamav
+        sed '/^NotifyClamd /d; $$a TestDatabases no' /etc/clamav/freshclam.conf >/tmp/freshclam-bootstrap.conf
+        freshclam --quiet --config-file=/tmp/freshclam-bootstrap.conf || true
+        exec /init
+    environment: {FRESHCLAM_CHECKS: "12"}
+    volumes:
+      - scanner-db:/var/lib/clamav
+      - ./ops/clamd.conf:/etc/clamav/clamd.conf:ro
+    networks: [internal, scanner-updates]
+    mem_limit: 2300m
   frontend:
     image: treffuno-frontend:local
     build: {context: ., dockerfile: frontend/Dockerfile, target: runtime}
@@ -77,7 +107,10 @@ services:
   gateway:
     image: nginx:stable-alpine@sha256:0e52bd054126cdc040b1276c0af347aeb02a41b9cfe305d6094767ac30e97949
     ports: ["127.0.0.1:${APP_PORT:-8090}:8080"]
-    volumes: ["./ops/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    volumes:
+      - ./ops/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - media-ready:/media/private/ready:ro
+      - media-derivatives:/media/private/derivatives:ro
     networks: [internal, edge]
     depends_on: {backend: {condition: service_healthy}, frontend: {condition: service_healthy}}
     healthcheck:
@@ -88,7 +121,12 @@ services:
 networks:
   internal: {internal: true}
   edge: {}
+  scanner-updates: {}
 volumes:
   postgres-data: {}
   valkey-data: {}
   mail-data: {}
+  media-quarantine: {}
+  media-ready: {}
+  media-derivatives: {}
+  scanner-db: {}

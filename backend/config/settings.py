@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "preparation",
     "discussions",
     "finances",
+    "materials",
     "realtime",
 ]
 MIDDLEWARE = [
@@ -90,9 +91,13 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TASK_IGNORE_RESULT = True
-CELERY_TASK_ROUTES = {"realtime.tasks.publish_pending": {"queue": "realtime"}}
+CELERY_TASK_ROUTES = {
+    "realtime.tasks.publish_pending": {"queue": "realtime"},
+    "materials.tasks.process_media": {"queue": "media"},
+}
 CELERY_BEAT_SCHEDULE = {
     "realtime-recovery": {"task": "realtime.tasks.publish_pending", "schedule": 5.0},
+    "media-recovery": {"task": "materials.tasks.process_media", "schedule": 10.0},
     "event-maintenance": {"task": "events.tasks.maintain_events", "schedule": 60.0},
     "deliver-auth-mail": {"task": "accounts.tasks.deliver_pending", "schedule": 5.0},
     "cleanup-auth": {"task": "accounts.tasks.cleanup_auth", "schedule": 3600.0},
@@ -109,6 +114,11 @@ DEFAULT_FROM_EMAIL = "Treffuno <notifications@treffuno.invalid>"
 # The S01 environment cannot send mail through an external provider.
 EXTERNAL_MAIL_ENABLED = False
 ANALYTICS_ENABLED = False
+PRIVATE_STORAGE_ROOT = os.getenv("PRIVATE_STORAGE_ROOT", "/media/private")
+MEDIA_SCANNER_HOST = os.getenv("MEDIA_SCANNER_HOST", "scanner")
+MEDIA_EVENT_LIMIT = int(os.getenv("MEDIA_EVENT_LIMIT", str(1024**3)))
+MEDIA_ACCOUNT_LIMIT = int(os.getenv("MEDIA_ACCOUNT_LIMIT", str(250 * 1024**2)))
+MEDIA_TOTAL_LIMIT = int(os.getenv("MEDIA_TOTAL_LIMIT", str(10 * 1024**3)))
 OUTBOUND_GUEST_INVITATIONS_ENABLED = False
 THIRD_PARTY_EMAIL_STORAGE_ENABLED = False
 PUBLIC_EVENTS_ENABLED = False
@@ -137,9 +147,10 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Treffuno API",
-    "VERSION": "0.4.0",
+    "VERSION": "0.6.0",
     "DESCRIPTION": (
-        "Implemented S01 accounts, S02 event access, S03 preparation and S04 discussions. "
+        "Implemented S01 accounts, S02 event access, S03 preparation, S04 discussions, "
+        "S05 finances and S06 private media. "
         "Later stages remain planned."
     ),
     "OAS_VERSION": "3.1.0",

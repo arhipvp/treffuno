@@ -45,6 +45,10 @@ def maintain_events():
             if not event:
                 continue
             if event.lifecycle == "deleting":
+                from materials.models import Attachment
+                from materials.services import discard
+
+                discard(Attachment.objects.filter(event_id=event.pk))
                 event.delete()
             else:
                 from preparation.lifecycle import expire_polls

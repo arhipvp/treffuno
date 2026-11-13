@@ -8,6 +8,7 @@ import { discussionCopy, historyLabel } from "@/lib/discussion-copy";
 import { clearDiscussionDrafts, clearDraft, draftFor, saveDraft } from "@/lib/discussion-drafts";
 import { watchRefresh } from "@/lib/live";
 import RichText from "./RichText";
+import { Files, ParentFiles, Upload } from "./Materials";
 
 type S=components["schemas"];
 type EventDTO=S["EventDTO"];type Channel=S["ChannelDTO"];type Message=S["MessageDTO"];type Comment=S["CommentDTO"];type RecordDTO=Message|Comment;
@@ -44,41 +45,58 @@ function dialogAllowed(spec:DialogSpec,event:EventDTO,channel?:Channel|null){
 
 function Dialog({spec,event,locale,close,saved}:{spec:DialogSpec;event:EventDTO;locale:Locale;close:()=>void;saved:()=>Promise<void>}){
   const t=discussionCopy(locale),ref=useRef<HTMLDialogElement>(null),[pending,setPending]=useState(false),[error,setError]=useState<unknown>(null),[etag,setEtag]=useState(spec.record?.etag??spec.channel?.etag??""),[latest,setLatest]=useState<string|null>(null),keys=useRef(new Map<string,string>());
+  const [attachments,setAttachments]=useState<string[]>([]),[uploading,setUploading]=useState(false);
+  const record=spec.record;
+  const uploadContext=record && ("channel_id" in record
+    ? {context_type:"channel" as const,context_id:record.channel_id,binding_kind:"message" as const}
+    : {context_type:record.parent_type,context_id:record.parent_id,binding_kind:"comment" as const});
   const path=spec.mode==="topic"?`/events/${event.id}/channels${spec.channel?"/"+spec.channel.id:""}`:`/events/${event.id}/${"channel_id" in spec.record!?"messages":"comments"}/${spec.record!.id}`;
   useEffect(()=>{const before=document.activeElement,dialog=ref.current;dialog?.showModal();return()=>{dialog?.close();if(before instanceof HTMLElement)before.focus();};},[]);
-  async function submit(form:FormEvent<HTMLFormElement>){form.preventDefault();if(pending)return;const fd=new FormData(form.currentTarget);setPending(true);setError(null);
-    const body=spec.mode==="topic"?{title:String(fd.get("title")??""),...(spec.channel?{state:fd.get("state")}: {})}:spec.mode==="delete"?{reason:String(fd.get("reason")??"")}:{body:String(fd.get("body")??"")};
+  async function submit(form:FormEvent<HTMLFormElement>){form.preventDefault();if(pending||uploading)return;const fd=new FormData(form.currentTarget);setPending(true);setError(null);
+    const body=spec.mode==="topic"?{title:String(fd.get("title")??""),...(spec.channel?{state:fd.get("state")}: {})}:spec.mode==="delete"?{reason:String(fd.get("reason")??"")}:{body:String(fd.get("body")??""),attachment_ids:attachments};
     const method=spec.mode==="delete"?"DELETE":spec.mode==="topic"&&!spec.channel?"POST":"PATCH",signature=JSON.stringify([body,etag]),key=keys.current.get(signature)??crypto.randomUUID();keys.current.set(signature,key);
     try{await api(path,{method,body,key,etag:etag||undefined});await saved();close();}catch(e){setError(e);}finally{setPending(false);}
   }
   return <dialog ref={ref} className="confirm-dialog discussion-dialog" aria-labelledby="discussion-dialog-title" onCancel={e=>{e.preventDefault();if(!pending)close();}}><form onSubmit={e=>void submit(e)}><h2 id="discussion-dialog-title">{spec.title}</h2>
-    {spec.mode==="topic"?<><label htmlFor="topic-title">{t.title}</label><input id="topic-title" name="title" required maxLength={160} defaultValue={spec.channel?.title??""}/>{spec.channel&&<><label htmlFor="topic-state">{t.state}</label><select id="topic-state" name="state" defaultValue={spec.channel.state}><option value="open">{t.open}</option><option value="archived">{t.archived}</option></select></>}</>:spec.mode==="delete"?<><p>{t.deleteHint}</p><label htmlFor="moderation-reason">{t.reason}</label><input id="moderation-reason" name="reason" maxLength={1000} required={!spec.record?.author_is_self||spec.record?.allowed_actions.includes("edit")===false}/></>:<><label htmlFor="edit-body">{t.message}</label><textarea id="edit-body" name="body" required maxLength={10000} rows={6} defaultValue={spec.record?.body}/></>}
+    {spec.mode==="topic"?<><label htmlFor="topic-title">{t.title}</label><input id="topic-title" name="title" required maxLength={160} defaultValue={spec.channel?.title??""}/>{spec.channel&&<><label htmlFor="topic-state">{t.state}</label><select id="topic-state" name="state" defaultValue={spec.channel.state}><option value="open">{t.open}</option><option value="archived">{t.archived}</option></select></>}</>:spec.mode==="delete"?<><p>{t.deleteHint}</p><label htmlFor="moderation-reason">{t.reason}</label><input id="moderation-reason" name="reason" maxLength={1000} required={!spec.record?.author_is_self||spec.record?.allowed_actions.includes("edit")===false}/></>:<><label htmlFor="edit-body">{t.message}</label><textarea id="edit-body" name="body" maxLength={10000} rows={6} defaultValue={spec.record?.body}/></>}
+    {spec.mode==="edit"&&uploadContext&&event.allowed_actions.includes("media.upload")&&
+      <Upload eventId={event.id} context={uploadContext} locale={locale} onBusy={setUploading}
+        disabled={pending||attachments.length+(record?.attachments.length??0)>=10}
+        onReady={id=>setAttachments(items=>[...items,id])}/>}
     {!!error&&<p role="alert" className="notice error">{errorText(error,t)}</p>}{latest!==null&&<div className="notice warning"><strong>{t.currentVersion}</strong><RichText body={latest}/></div>}
     {(spec.record||spec.channel)&&<button type="button" className="button secondary" onClick={()=>{void api<RecordDTO|Channel>(path).then(result=>{setEtag(result.data.etag);setLatest("body" in result.data?result.data.body:result.data.title);}).catch(setError);}}>{t.loadVersion}</button>}
-    <div className="action-row"><button type="button" className="button secondary" disabled={pending} onClick={close}>{t.cancel}</button><button type="submit" className="button primary" disabled={pending}>{pending?t.sending:spec.mode==="delete"?t.confirm:t.save}</button></div></form></dialog>;
+    <div className="action-row"><button type="button" className="button secondary" disabled={pending} onClick={close}>{t.cancel}</button><button type="submit" className="button primary" disabled={pending||uploading}>{pending?t.sending:spec.mode==="delete"?t.confirm:t.save}</button></div></form></dialog>;
 }
 
 function Composer({event,locale,path,allowed,reply,clearReply,saved,comment=false}:{event:EventDTO;locale:Locale;path:string;allowed:boolean;reply:string|null;clearReply:()=>void;saved:()=>Promise<void>;comment?:boolean}){
   const t=discussionCopy(locale),identity=event.my_membership.id+path,initial=draftFor(identity),[body,setBody]=useState(initial.body),[pending,setPending]=useState(false),[error,setError]=useState<unknown>(null),attempt=useRef({...initial}),input=useRef<HTMLTextAreaElement>(null);
+  const [attachments,setAttachments]=useState<string[]>([]),[uploading,setUploading]=useState(false);
+  const params=new URLSearchParams(path.split("?")[1]);
+  const contextType=comment?(params.get("parent_type")==="task"?"task":"cost_item"):"channel";
+  const contextId=comment?params.get("parent_id")!:path.split("/")[4];
   const quote=useData<Message>(reply?`/events/${event.id}/messages/${reply}`:null);
   useEffect(()=>{if(reply)input.current?.focus();},[reply]);
-  async function submit(form:FormEvent<HTMLFormElement>){form.preventDefault();if(pending||!body.trim())return;setPending(true);setError(null);
+  async function submit(form:FormEvent<HTMLFormElement>){form.preventDefault();if(pending||uploading||(!body.trim()&&!attachments.length))return;setPending(true);setError(null);
     const parent=new URLSearchParams(path.split("?")[1]);
-    const target=comment?{body,parent_type:parent.get("parent_type"),parent_id:parent.get("parent_id")}:{body,reply_to_id:reply};
+    const target=comment?{body,attachment_ids:attachments,parent_type:parent.get("parent_type"),parent_id:parent.get("parent_id")}:{body,attachment_ids:attachments,reply_to_id:reply};
     if(attempt.current.body!==body||attempt.current.reply!==reply)attempt.current={body,reply,key:crypto.randomUUID()};saveDraft(identity,attempt.current);
-    try{await api(path.split("?")[0],{method:"POST",body:target,key:attempt.current.key});clearDraft(identity);setBody("");clearReply();attempt.current={body:"",reply:null,key:crypto.randomUUID()};await saved();input.current?.focus();}catch(e){setError(e);}finally{setPending(false);}
+    try{await api(path.split("?")[0],{method:"POST",body:target,key:attempt.current.key});clearDraft(identity);setBody("");setAttachments([]);clearReply();attempt.current={body:"",reply:null,key:crypto.randomUUID()};await saved();input.current?.focus();}catch(e){setError(e);}finally{setPending(false);}
   }
   if(!allowed)return <p className="notice warning">{t.readonly}</p>;
   return <form className="message-composer" onSubmit={e=>void submit(e)}>{reply&&<div className="reply-preview"><strong>{t.replying}</strong>{quote.data&&(quote.data.deleted?<p>{t.deleted}</p>:<RichText body={quote.data.body.slice(0,240)}/>)}<button type="button" className="text-link" disabled={pending} onClick={clearReply}>{t.cancelReply}</button></div>}
-    <label htmlFor={comment?"comment-body":"message-body"}>{comment?t.comment:t.message}</label><textarea ref={input} id={comment?"comment-body":"message-body"} name="body" required disabled={pending} maxLength={10000} rows={3} value={body} onChange={e=>{setBody(e.target.value);saveDraft(identity,{body:e.target.value,reply,key:crypto.randomUUID()});}} onKeyDown={e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();e.currentTarget.form?.requestSubmit();}}} aria-describedby="send-hint"/><small id="send-hint">{t.hint}</small>
-    {!!error&&<p role="alert" className="notice error">{errorText(error,t)}</p>}<button type="submit" className="button primary" disabled={pending||!body.trim()}>{pending?t.sending:t.send}</button>{pending&&<p role="status">{t.sending}</p>}</form>;
+    <label htmlFor={comment?"comment-body":"message-body"}>{comment?t.comment:t.message}</label><textarea ref={input} id={comment?"comment-body":"message-body"} name="body" disabled={pending} maxLength={10000} rows={3} value={body} onChange={e=>{setBody(e.target.value);saveDraft(identity,{body:e.target.value,reply,key:crypto.randomUUID()});}} onKeyDown={e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();e.currentTarget.form?.requestSubmit();}}} aria-describedby="send-hint"/><small id="send-hint">{t.hint}</small>
+    {event.allowed_actions.includes("media.upload")&&<Upload eventId={event.id} context={{context_type:contextType,context_id:contextId,binding_kind:comment?"comment":"message"}}
+      locale={locale} disabled={pending||attachments.length>=10} onBusy={setUploading}
+      onReady={id=>{setAttachments(items=>[...items,id]);attempt.current.key=crypto.randomUUID();}}/>}
+    {!!error&&<p role="alert" className="notice error">{errorText(error,t)}</p>}<button type="submit" className="button primary" disabled={pending||uploading||(!body.trim()&&!attachments.length)}>{pending?t.sending:t.send}</button>{pending&&<p role="status">{t.sending}</p>}</form>;
 }
 
-function RecordCard({record,event,locale,action,reply,jump}:{record:RecordDTO;event:EventDTO;locale:Locale;action:(mode:"edit"|"delete",record:RecordDTO)=>void;reply?:(id:string)=>void;jump?:(id:string)=>void}){
+function RecordCard({record,event,locale,action,reply,jump,reload}:{record:RecordDTO;event:EventDTO;locale:Locale;action:(mode:"edit"|"delete",record:RecordDTO)=>void;reply?:(id:string)=>void;jump?:(id:string)=>void;reload:()=>void}){
   const t=discussionCopy(locale);
   return <article className="message-card" data-message-id={record.id}><div className="message-meta"><strong>{author(record,t)}</strong><time dateTime={record.created_at}>{stamp(record.created_at,locale,event.timezone??"Europe/Berlin")}</time>{record.edited_at&&<span>{t.edited}</span>}</div>
     {"reply_preview" in record&&record.reply_preview&&<button type="button" className="reply-preview quote-button" aria-label={t.quote} onClick={()=>jump?.(record.reply_preview!.id)}>{record.reply_preview.deleted?t.deleted:record.reply_preview.body}</button>}
     {record.deleted?<p className="deleted-message">{t.deleted}</p>:<RichText body={record.body}/>}
+    <Files rows={record.attachments} locale={locale} reload={reload}/>
     <div className="action-row">{reply&&!record.deleted&&<button className="text-link" onClick={()=>reply(record.id)}>{t.reply}</button>}{record.allowed_actions.includes("edit")&&<button className="text-link" onClick={()=>action("edit",record)}>{t.edit}</button>}{record.allowed_actions.includes("delete")&&<button className="text-link" onClick={()=>action("delete",record)}>{t.remove}</button>}</div></article>;
 }
 
@@ -106,7 +124,7 @@ function Thread({channel,event,locale}:{channel:Channel;event:EventDTO;locale:Lo
     {!!error&&<p role="alert" className="notice error">{errorText(error,t)}</p>}{!data&&!error&&<p role="status">{t.loading}</p>}
     <div ref={log} className="chat-log" tabIndex={0} aria-label={t.messages} role="log" aria-live="polite" aria-relevant="additions text" onScroll={()=>{const root=log.current;if(root){const bottom=root.scrollHeight-root.scrollTop-root.clientHeight<48;sticky.current=bottom;setAtBottom(bottom);}}}>
       {data?.next_cursor&&<button className="button secondary load-older" onClick={()=>{sticky.current=false;setAtBottom(false);pages.current++;void reload();}}>{t.older}</button>}
-      {data?.items.length===0&&<p className="empty-state">{t.empty}</p>}{data?.items.map(record=><RecordCard key={record.id} record={record} event={event} locale={locale} action={(mode,value)=>setDialog({title:mode==="edit"?t.edit:t.remove,mode,record:value})} reply={channel.allowed_actions.includes("send")?chooseReply:undefined} jump={jump}/>)}
+      {data?.items.length===0&&<p className="empty-state">{t.empty}</p>}{data?.items.map(record=><RecordCard key={record.id} record={record} event={event} locale={locale} action={(mode,value)=>setDialog({title:mode==="edit"?t.edit:t.remove,mode,record:value})} reply={channel.allowed_actions.includes("send")?chooseReply:undefined} jump={jump} reload={reload}/>)}
     </div><Composer key={channel.id} event={event} locale={locale} path={path} allowed={channel.allowed_actions.includes("send")} reply={reply} clearReply={()=>chooseReply(null)} saved={async()=>{sticky.current=true;anchor.current=null;await reload();}}/>
     {dialog&&dialogAllowed(dialog,event,channel)&&<Dialog spec={dialog} event={event} locale={locale} close={()=>setDialog(null)} saved={reload}/>}</section>;
 }
@@ -127,7 +145,11 @@ export function TaskDiscussion({event,locale,taskId}:{event:EventDTO;locale:Loca
   const t=discussionCopy(locale),task=useData<S["TaskDTO"]>(`/events/${event.id}/tasks/${taskId}`);
   return <><Link className="text-link" href={`/${locale}/events/${event.id}/preparation/tasks`}>← {t.backTasks}</Link><h2>{t.taskDetails}</h2>
     {!!task.error&&<p role="alert">{errorText(task.error,t)}</p>}
-    {task.data&&(event.modules.tasks||["owner","coorganizer"].includes(event.my_membership.role))&&<div className="panel"><h3>{task.data.title}</h3><p>{task.data.description}</p></div>}
+    {task.data&&(event.modules.tasks||["owner","coorganizer"].includes(event.my_membership.role))&&<div className="panel"><h3>{task.data.title}</h3><p>{task.data.description}</p>
+      <ParentFiles event={event} locale={locale} kind="task" parentId={taskId}
+        endpoint={"/events/"+event.id+"/tasks/"+taskId} etag={task.data.etag}
+        rows={task.data.attachments} editable={task.data.allowed_actions.includes("edit")} reload={()=>void task.reload()}/>
+    </div>}
     <ParentComments event={event} locale={locale} parentType="task" parentId={taskId}/>
   </>;
 }
@@ -148,7 +170,7 @@ function CommentThread({event,locale,path}:{event:EventDTO;locale:Locale;path:st
     clearDraft(event.my_membership.id+path);
   });
   return <>
-    <section className="task-comments"><h3>{t.comments}</h3>{!!comments.error&&<p role="alert">{errorText(comments.error,t)}</p>}{comments.data?.items.length===0&&<p>{t.emptyComments}</p>}{comments.data?.items.slice().reverse().map(record=><RecordCard key={record.id} record={record} event={event} locale={locale} action={(mode,value)=>setDialog({mode,title:mode==="edit"?t.edit:t.remove,record:value})}/>)}{comments.data?.next_cursor&&<button className="button secondary" onClick={()=>void comments.more()}>{t.more}</button>}{comments.data&&<Composer event={event} locale={locale} path={path} allowed={comments.data.allowed_actions.includes("create")} reply={null} clearReply={()=>{}} saved={comments.reload} comment/>}</section>
+    <section className="task-comments"><h3>{t.comments}</h3>{!!comments.error&&<p role="alert">{errorText(comments.error,t)}</p>}{comments.data?.items.length===0&&<p>{t.emptyComments}</p>}{comments.data?.items.slice().reverse().map(record=><RecordCard key={record.id} record={record} event={event} locale={locale} action={(mode,value)=>setDialog({mode,title:mode==="edit"?t.edit:t.remove,record:value})} reload={comments.reload}/>)}{comments.data?.next_cursor&&<button className="button secondary" onClick={()=>void comments.more()}>{t.more}</button>}{comments.data&&<Composer event={event} locale={locale} path={path} allowed={comments.data.allowed_actions.includes("create")} reply={null} clearReply={()=>{}} saved={comments.reload} comment/>}</section>
     {dialog&&dialogAllowed(dialog,event)&&comments.data?.items.find(row=>row.id===dialog.record?.id)?.allowed_actions.includes(dialog.mode)&&<Dialog spec={dialog} event={event} locale={locale} close={()=>setDialog(null)} saved={comments.reload}/>}</>;
 }
 

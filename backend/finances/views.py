@@ -236,6 +236,8 @@ class Costs(BaseView):
         def handler(user, event):
             member = access.membership(event, user)
             values = parse(s.CostCreate, request)
+            if values.pop("attachment_ids", []):
+                raise DomainError("INVALID_UPLOAD_CONTEXT", 422)
             expense = values.pop("expense", None)
             access.writable(event, member, actual=expense is not None)
             if not access.can_create(event, member, actual=expense is not None):
@@ -276,20 +278,25 @@ class CostDetail(BaseView):
             box["item"] = item
 
         def handler(user, event):
+            from materials import services as media
+
             item = box["item"]
             d.match(request, item)
             if delete:
                 if item.deleted or item.state != "planned":
                     raise DomainError("EXPENSE_STATE_CONFLICT", 409)
                 item.deleted = True
+                media.delete_cost(item)
             else:
                 fields = f.cost_fields(event, user, parse(s.CostPatch, request))
-                if not fields:
+                attachments = fields.pop("attachment_ids", [])
+                if not fields and not attachments:
                     raise DomainError("VALIDATION_ERROR", 422)
                 if item.state == "voided" or (item.state == "paid" and set(fields) - {"group_id", "note"}):
                     raise DomainError("EXPENSE_REVISION_REQUIRED", 409)
                 for name, value in fields.items():
                     setattr(item, name, value)
+                media.bind(event, user, "cost_item", item.pk, "cost_item", item.pk, attachments, 20)
             d.save(item)
             f.change(
                 event, user, "cost_item", "deleted" if delete else "updated", item, f.affected_members(item)

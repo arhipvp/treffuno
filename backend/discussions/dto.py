@@ -63,6 +63,8 @@ def channel(item, user):
 
 
 def text(item, user):
+    from materials.access import refs
+
     from .models import Message
 
     is_message = isinstance(item, Message)
@@ -85,6 +87,7 @@ def text(item, user):
         "revision": item.revision,
         "etag": d.tag(item),
         "body": "" if item.deleted else item.body,
+        "attachments": [] if item.deleted else refs("message" if is_message else "comment", item.pk, user),
         "created_at": item.created_at,
         "updated_at": item.updated_at,
         "edited_at": item.edited_at,

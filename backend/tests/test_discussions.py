@@ -302,7 +302,9 @@ def test_invalid_anchor_and_attachments_rejected(logged, event):
     )
     assert (
         call(
-            logged, base(event) + f"/channels/{channel.pk}/messages", {"body": "Text", "attachment_ids": []}
+            logged,
+            base(event) + f"/channels/{channel.pk}/messages",
+            {"body": "Text", "attachment_ids": [str(uuid.uuid4())]},
         ).status_code
         == 422
     )

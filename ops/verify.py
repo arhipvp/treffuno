@@ -1,4 +1,4 @@
-"""Full S01 to S05 verification. Isolated synthetic data and loopback services."""
+"""Full S01 to S06 verification. Isolated synthetic data and loopback services."""
 import argparse
 import os
 import re
@@ -54,7 +54,7 @@ def main():
         "assert not os.path.exists('/app/tests'); "
         "assert importlib.util.find_spec('preparation'); "
         "assert importlib.util.find_spec('discussions'); assert importlib.util.find_spec('realtime'); "
-        "assert importlib.util.find_spec('finances'); "
+        "assert importlib.util.find_spec('finances'); assert importlib.util.find_spec('materials'); "
         "assert not any(n in {'.env','.local','AGENTS.md'} "
         "for _,ds,fs in os.walk('/app') for n in ds+fs)")
     run("docker", "run", "--rm", "--network", "none", "treffuno-frontend:local", "node", "-e",
@@ -71,15 +71,23 @@ def main():
     finally:
         compose(True, "start", "realtime")
     backend("python", "manage.py", "smoke_realtime", "--check-restart")
+    backend("python", "manage.py", "smoke_media")
+    compose(True, "stop", "media")
+    try:
+        backend("python", "manage.py", "smoke_media", "--prepare-restart")
+    finally:
+        compose(True, "start", "media")
+    backend("python", "manage.py", "smoke_media", "--check-restart")
     if not args.skip_browser:
         npm = "npm.cmd" if os.name == "nt" else "npm"
         run(npm, "ci", "--no-audit", "--no-fund", cwd=ROOT / "frontend")
         run(npm, "run", "test:e2e", cwd=ROOT / "frontend",
             env={**os.environ, "BASE_URL": "http://localhost:18090"})
-        logs = compose(True, "logs", "--no-color", "backend", "frontend", "worker", "scheduler", "realtime", capture=True).stdout
+        logs = compose(True, "logs", "--no-color", "backend", "frontend", "worker", "scheduler", "realtime", "media", capture=True).stdout
         assert not re.search(
             r"#token=|River!Forest|New!Copper|[\w.+-]+@example\.invalid|S04 private body|Task comment|"
-            r"Retained edit|Polling fallback text|Synthetic finance comment|Retained cost input|Concurrent cost edit",
+            r"Retained edit|Polling fallback text|Synthetic finance comment|Retained cost input|Concurrent cost edit|"
+            r"Synthetic meeting notes|meeting-notes\.txt|garden\.heic",
             logs,
         ), "Private data in service logs"
     # Recreate the application and database container; named volumes must survive.
@@ -109,7 +117,9 @@ def main():
                 "from finances.models import CostItem, Transfer; "
                 "assert CostItem.objects.filter(event__title__startswith='S05 ',state='paid').exists(); "
                 "assert Transfer.objects.filter(event__title__startswith='S05 ',state='confirmed').exists()")
-    print("S01 to S05 checks passed. Test environment remains on loopback port 18090.", flush=True)
+        backend("python", "manage.py", "smoke_media", "--persistence")
+        run(sys.executable, ROOT / "ops/restore_media_test.py")
+    print("S01 to S06 checks passed. Test environment remains on loopback port 18090.", flush=True)
 
 
 if __name__ == "__main__":

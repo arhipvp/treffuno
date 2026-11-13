@@ -1,15 +1,12 @@
 from rest_framework import serializers as d
 
 from accounts.serializers import StrictSerializer
+from materials.serializers import AttachmentRefs, FileReference
 
 
 class Body(StrictSerializer):
-    body = d.CharField(max_length=10000, trim_whitespace=False)
-
-    def validate_body(self, value):
-        if not value.strip():
-            raise d.ValidationError("Empty text")
-        return value
+    body = d.CharField(max_length=10000, trim_whitespace=False, allow_blank=True, required=False)
+    attachment_ids = AttachmentRefs(max_length=10, required=False)
 
 
 class MessageCreate(Body):
@@ -73,6 +70,7 @@ class ReplyDTO(AuthorDTO):
 
 
 class MessageDTO(BaseDTO):
+    attachments = FileReference(many=True)
     position = d.IntegerField()
     body = d.CharField()
     deleted = d.BooleanField()
@@ -83,6 +81,7 @@ class MessageDTO(BaseDTO):
 
 
 class CommentDTO(BaseDTO):
+    attachments = FileReference(many=True)
     body = d.CharField()
     deleted = d.BooleanField()
     edited_at = d.DateTimeField(allow_null=True)

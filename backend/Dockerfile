@@ -2,6 +2,8 @@ FROM python:3.13-slim@sha256:ae14d4ce8771606477a81446e7ef429edd6762305fc50c84507
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_LINK_MODE=copy UV_NO_CACHE=1 UV_PYTHON_DOWNLOADS=never RUFF_CACHE_DIR=/tmp/ruff
 WORKDIR /app
 RUN pip install --no-cache-dir uv==0.11.23 && useradd --uid 10001 --create-home app
+RUN install -d -o app -g app -m 0750 /media/private/quarantine \
+    && install -d -o app -g app -m 0755 /media/private/ready /media/private/derivatives
 COPY backend/pyproject.toml backend/uv.lock ./
 FROM base AS development
 RUN uv sync --frozen
@@ -15,6 +17,7 @@ COPY --chown=app:app backend/events ./events
 COPY --chown=app:app backend/preparation ./preparation
 COPY --chown=app:app backend/discussions ./discussions
 COPY --chown=app:app backend/finances ./finances
+COPY --chown=app:app backend/materials ./materials
 COPY --chown=app:app backend/realtime ./realtime
 COPY --chown=app:app backend/config ./config
 COPY --chown=app:app backend/manage.py ./manage.py

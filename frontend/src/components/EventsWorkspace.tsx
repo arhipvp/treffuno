@@ -12,6 +12,8 @@ import { discussionCopy } from "@/lib/discussion-copy";
 import Preparation, { MyPreparation } from "./Preparation";
 import { useResource, type Resource } from "@/lib/use-resource";
 import FinanceWorkspace from "./FinanceWorkspace";
+import Album, { IdentityMedia, Picture } from "./Materials";
+import { materialsCopy } from "@/lib/materials-copy";
 import { financeCopy } from "@/lib/finance-copy";
 import { preparationCopy } from "@/lib/preparation-copy";
 
@@ -195,6 +197,8 @@ function AuthorizedEvent({ctx,id,section}:{ctx:Context;id:string;section:string}
     <nav className="event-nav" aria-label={t.overview}><Link href={href("events/"+id)} aria-current={!section?"page":undefined}>{t.overview}</Link>
       <Link href={href("events/"+id+"/preparation/program")} aria-current={section.startsWith("preparation")?"page":undefined}>{preparationCopy(ctx.locale).preparation}</Link>
       {(e.modules.discussions||["owner","coorganizer"].includes(e.my_membership.role))&&<Link href={href("events/"+id+"/chat")} aria-current={section.startsWith("chat")?"page":undefined}>{discussionCopy(ctx.locale).chat}</Link>}
+      {allowed("album.view")&&(e.modules.album||["owner","coorganizer"].includes(e.my_membership.role))&&
+        <Link href={href("events/"+id+"/photos")} aria-current={section==="photos"?"page":undefined}>{materialsCopy(ctx.locale).album}</Link>}
       {financeAccess&&<><Link href={href("events/"+id+"/costs")} aria-current={section.startsWith("costs")?"page":undefined}>{finance.costs}</Link>
         <Link href={href("events/"+id+"/balances")} aria-current={/^(balances|transfers)/.test(section)?"page":undefined}>{finance.balances}</Link></>}
       {allowed("history.view")&&<Link href={href("events/"+id+"/history")} aria-current={section==="history"?"page":undefined}>{discussionCopy(ctx.locale).history}</Link>}
@@ -202,11 +206,13 @@ function AuthorizedEvent({ctx,id,section}:{ctx:Context;id:string;section:string}
       {allowed("members.invite")&&<Link href={href("events/"+id+"/invitations")} aria-current={section==="invitations"?"page":undefined}>{t.invitations}</Link>}
       {allowed("event.settings.write")&&<Link href={href("events/"+id+"/settings")} aria-current={section==="settings"?"page":undefined}>{t.settings}</Link>}</nav>
     {ops.notice}
-    {financeSection?(financeAccess?<FinanceWorkspace key={JSON.stringify([e.finance_scope,e.allowed_actions,e.modules.finances])} event={e} section={section} locale={ctx.locale}/>:<p role="alert">{finance.denied}</p>):section.startsWith("chat")?<Discussions event={e} locale={ctx.locale} channelId={section.split("/")[1]}/>:section==="history"?<EventHistory event={e} locale={ctx.locale}/>:section.startsWith("preparation/tasks/")?<TaskDiscussion event={e} locale={ctx.locale} taskId={section.split("/")[2]}/>:section.startsWith("preparation")?<Preparation event={e} locale={ctx.locale} section={section.split("/")[1]??"program"} reloadEvent={r.reload}/>:section==="edit"?<EventEditor ctx={ctx} event={e} etag={r.etag} onSaved={()=>router.push(href("events/"+id))}/>:
+    {section==="photos"?<Album key={JSON.stringify([e.allowed_actions,e.modules.album])} event={e} locale={ctx.locale}/>:financeSection?(financeAccess?<FinanceWorkspace key={JSON.stringify([e.finance_scope,e.allowed_actions,e.modules.finances])} event={e} section={section} locale={ctx.locale}/>:<p role="alert">{finance.denied}</p>):section.startsWith("chat")?<Discussions event={e} locale={ctx.locale} channelId={section.split("/")[1]}/>:section==="history"?<EventHistory event={e} locale={ctx.locale}/>:section.startsWith("preparation/tasks/")?<TaskDiscussion event={e} locale={ctx.locale} taskId={section.split("/")[2]}/>:section.startsWith("preparation")?<Preparation event={e} locale={ctx.locale} section={section.split("/")[1]??"program"} reloadEvent={r.reload}/>:section==="edit"?<EventEditor ctx={ctx} event={e} etag={r.etag} onSaved={()=>router.push(href("events/"+id))}/>:
       section==="settings"?<EventSettings ctx={ctx} event={e} reload={r.reload}/>:
-      section==="people"?<People ctx={ctx} event={e} eventTag={r.etag} reload={r.reload}/>:
+      section==="people"?allowed("members.view")?<People ctx={ctx} event={e} eventTag={r.etag} reload={r.reload}/>:<p role="status">{t.denied}</p>:
       section==="invitations"?<Invitations ctx={ctx} event={e} reload={r.reload}/>:
-      <><div className="panel event-information"><div className="event-facts"><p><strong>{date(e.starts_at,e.timezone??"Europe/Berlin",ctx.locale)||t.noDate}</strong>{e.ends_at&&<> — {date(e.ends_at,e.timezone??"Europe/Berlin",ctx.locale)}</>}<small>{e.timezone}</small></p><p>{e.city||t.noPlace}{e.venue&&<><br/>{e.venue}</>}{e.online_url&&<><br/><a href={e.online_url} rel="noreferrer" target="_blank">{t.online} ↗</a></>}</p></div>
+      <><IdentityMedia eventId={e.id} currentId={e.cover_attachment_id} locale={ctx.locale} etag={r.etag}
+        editable={allowed("event.info.write")&&allowed("media.upload")&&["draft","planning","completed"].includes(e.lifecycle??"")} onSaved={r.reload}/>
+      <div className="panel event-information"><div className="event-facts"><p><strong>{date(e.starts_at,e.timezone??"Europe/Berlin",ctx.locale)||t.noDate}</strong>{e.ends_at&&<> — {date(e.ends_at,e.timezone??"Europe/Berlin",ctx.locale)}</>}<small>{e.timezone}</small></p><p>{e.city||t.noPlace}{e.venue&&<><br/>{e.venue}</>}{e.online_url&&<><br/><a href={e.online_url} rel="noreferrer" target="_blank">{t.online} ↗</a></>}</p></div>
         {e.description&&<p className="preserve-lines">{e.description}</p>}<p>{t.occupied}: {e.occupied_seats}{e.capacity?" / "+e.capacity:""}</p>
         {(allowed("event.info.write")||allowed("event.schedule.write"))&&["draft","planning","completed"].includes(e.lifecycle??"")&&<Link className="button secondary" href={href("events/"+id+"/edit")}>{t.edit}</Link>}
       </div>
@@ -281,7 +287,7 @@ function SettingsForm({ctx,initial,etag,eventId,after}:{ctx:Context;initial:Sett
     const values:Record<string,unknown>={capacity:str(fd,"capacity")===""?null:num(fd,"capacity"),
       allow_companions:fd.has("allow_companions"),max_companions:fd.has("allow_companions")?num(fd,"max_companions"):0,
       waitlist_enabled:fd.has("waitlist_enabled"),join_policy:str(fd,"join_policy"),invitation_preview_exact_location:fd.has("exact_location"),task_assignment_default:str(fd,"task_assignment_default"),share_policy:str(fd,"share_policy")};
-    const modules={...base.initial.modules};for(const name of ["tasks","polls","bring","discussions","finances"])modules[name]=fd.has("module_"+name);
+    const modules={...base.initial.modules};for(const name of ["tasks","polls","bring","discussions","finances","album"])modules[name]=fd.has("module_"+name);
     const body=Object.fromEntries(Object.entries(values).filter(([key,value])=>value!==base.initial[key as keyof Settings]));
     if(JSON.stringify(modules)!==JSON.stringify(base.initial.modules))body.modules=modules;
     if(!Object.keys(body).length){ops.setSuccess(t.saved);return;}
@@ -298,6 +304,7 @@ function SettingsForm({ctx,initial,etag,eventId,after}:{ctx:Context;initial:Sett
     <div className="field"><label htmlFor="join_policy">{t.joinPolicy}</label><select id="join_policy" name="join_policy" defaultValue={base.initial.join_policy}><option value="auto">{t.auto}</option><option value="request">{t.request}</option></select></div>
     <label className="check"><input type="checkbox" name="exact_location" defaultChecked={base.initial.invitation_preview_exact_location}/>{t.previewExact}</label>
     <fieldset><legend>{discussionCopy(ctx.locale).chat}</legend><label className="check"><input type="checkbox" name="module_discussions" defaultChecked={Boolean(base.initial.modules.discussions)}/>{discussionCopy(ctx.locale).chat}</label></fieldset><fieldset><legend>{p.preparation}</legend>{(["tasks","polls","bring"] as const).map(name=><label className="check" key={name}><input type="checkbox" name={"module_"+name} defaultChecked={Boolean(base.initial.modules[name])}/>{p[name]}</label>)}<div className="field"><label htmlFor="task_assignment_default">{p.assignment}</label><select id="task_assignment_default" name="task_assignment_default" defaultValue={base.initial.task_assignment_default}><option value="accept">{p.accept}</option><option value="direct">{p.direct}</option></select></div></fieldset>
+    <label className="check"><input type="checkbox" name="module_album" defaultChecked={Boolean(base.initial.modules.album)}/>{materialsCopy(ctx.locale).album}</label>
     <fieldset><legend>{finance.costs}</legend>
       <label className="check"><input type="checkbox" name="module_finances" defaultChecked={Boolean(base.initial.modules.finances)}/>{finance.costs}</label>
       <label className="field">{finance.sharePolicy}<select name="share_policy" defaultValue={base.initial.share_policy}>
@@ -312,14 +319,19 @@ function SettingsForm({ctx,initial,etag,eventId,after}:{ctx:Context;initial:Sett
 const preparationRights:Record<string,keyof ReturnType<typeof preparationCopy>>={"tasks.create":"tasksCreate","tasks.edit.any":"tasksEdit","tasks.delete.any":"tasksDelete","tasks.assign":"tasksAssign","tasks.claim":"tasksClaim","polls.manage":"pollsManage","bring.manage":"bringManage"};
 const discussionRights:Record<string,keyof ReturnType<typeof discussionCopy>>={"discussions.write":"writeRight","discussions.moderate":"moderateRight","history.view":"historyRight"};
 const financeRights:Record<string,keyof ReturnType<typeof financeCopy>>={"finances.create":"createRight","finances.edit.any":"editRight","finances.record_for_other":"otherRight"};
+const mediaRights:Record<string,(locale:Locale)=>string>={
+  "media.upload":locale=>locale==="de"?"Dateien hochladen":"Upload files",
+  "media.delete.any":locale=>locale==="de"?"Fremde Dateien löschen":"Delete others’ files",
+  "album.view":locale=>materialsCopy(locale).album,
+};
 const policyLabels:Record<string,keyof EventCopy>={"event.view":"viewRight","event.info.write":"infoRight","event.schedule.write":"scheduleRight","event.settings.write":"settingsRight","members.view":"membersRight","members.invite":"inviteRight","members.manage":"manageRight","event.archive":"archiveRight","event.cancel":"cancelRight"};
-function permissionLabel(key:string,locale:Locale){return key in financeRights?financeCopy(locale)[financeRights[key]]:key in discussionRights?discussionCopy(locale)[discussionRights[key]]:key in preparationRights?preparationCopy(locale)[preparationRights[key]]:eventCopy(locale)[policyLabels[key]];}
+function permissionLabel(key:string,locale:Locale){return key in mediaRights?mediaRights[key](locale):key in financeRights?financeCopy(locale)[financeRights[key]]:key in discussionRights?discussionCopy(locale)[discussionRights[key]]:key in preparationRights?preparationCopy(locale)[preparationRights[key]]:eventCopy(locale)[policyLabels[key]];}
 function PolicyForm({ctx,eventId,initial,etag,after}:{ctx:Context;eventId:string;initial:Policy;etag:string;after:()=>void}) {
   const {t}=ctx,finance=financeCopy(ctx.locale),ops=useOperations(t),[base,setBase]=useState({initial,etag}),[latest,setLatest]=useState<{data:Policy;etag:string}|null>(null);
   const endpoint="/events/"+eventId+"/roles";
   async function save(fd:FormData,current=base.initial,version=base.etag) {
     const body={coorganizer:{...current.coorganizer},participant:{...current.participant}};
-    for(const role of ["coorganizer","participant"] as const)for(const key of [...Object.keys(policyLabels),...Object.keys(preparationRights),...Object.keys(discussionRights),...Object.keys(financeRights)]) {
+    for(const role of ["coorganizer","participant"] as const)for(const key of [...Object.keys(policyLabels),...Object.keys(preparationRights),...Object.keys(discussionRights),...Object.keys(financeRights),...Object.keys(mediaRights)]) {
       const value=fd.has(role+":"+key);
       if(value!==Boolean(base.initial[role][key]))body[role][key]=value;
     }
@@ -332,7 +344,7 @@ function PolicyForm({ctx,eventId,initial,etag,after}:{ctx:Context;eventId:string
     for(const role of ["coorganizer","participant"] as const)if(!body[role]["event.view"])for(const key of Object.keys(body[role]))body[role][key]=key==="finances.view"?"none":false;
     try {
       const result=await ops.write<Policy>(endpoint,{method:"PUT",body,etag:version});
-      for(const role of ["coorganizer","participant"] as const)for(const key of [...Object.keys(policyLabels),...Object.keys(preparationRights),...Object.keys(discussionRights),...Object.keys(financeRights)]) {
+      for(const role of ["coorganizer","participant"] as const)for(const key of [...Object.keys(policyLabels),...Object.keys(preparationRights),...Object.keys(discussionRights),...Object.keys(financeRights),...Object.keys(mediaRights)]) {
         const input=document.getElementById(role+":"+key) as HTMLInputElement|null;
         if(input)input.checked=Boolean(result.data[role][key]);
       }
@@ -344,13 +356,13 @@ function PolicyForm({ctx,eventId,initial,etag,after}:{ctx:Context;eventId:string
     }catch(error){if(error instanceof ApiError&&error.code==="REVISION_CHANGED")setLatest(await api<Policy>(endpoint));throw error;}
   }
   return <div className="panel"><h2>{t.rolePolicy}</h2><p>{t.roleHint}</p><form id="policy-editor" onSubmit={e=>submit(e,fd=>void ops.perform(()=>save(fd)))}>
-    <div className="policy-scroll"><table className="policy-table"><thead><tr><th>{t.role}</th><th>{t.coorganizer}</th><th>{t.participant}</th></tr></thead><tbody>{[...Object.entries(policyLabels),...Object.entries(preparationRights),...Object.entries(discussionRights),...Object.entries(financeRights)].map(([permission])=><tr key={permission}><th scope="row">{permissionLabel(permission,ctx.locale)}</th>{(["coorganizer","participant"] as const).map(role=><td key={role}><input id={role+":"+permission} type="checkbox" name={role+":"+permission} defaultChecked={Boolean(base.initial[role][permission])} aria-label={t[role]+" · "+permissionLabel(permission,ctx.locale)}/></td>)}</tr>)}
+    <div className="policy-scroll"><table className="policy-table"><thead><tr><th>{t.role}</th><th>{t.coorganizer}</th><th>{t.participant}</th></tr></thead><tbody>{[...Object.entries(policyLabels),...Object.entries(preparationRights),...Object.entries(discussionRights),...Object.entries(financeRights),...Object.entries(mediaRights)].map(([permission])=><tr key={permission}><th scope="row">{permissionLabel(permission,ctx.locale)}</th>{(["coorganizer","participant"] as const).map(role=><td key={role}><input id={role+":"+permission} type="checkbox" name={role+":"+permission} defaultChecked={Boolean(base.initial[role][permission])} aria-label={t[role]+" · "+permissionLabel(permission,ctx.locale)}/></td>)}</tr>)}
       <tr><th scope="row">{finance.viewRight}</th>{(["coorganizer","participant"] as const).map(role=><td key={role}>
         <select id={role+":finances.view"} name={role+":finances.view"} defaultValue={String(base.initial[role]["finances.view"])} aria-label={t[role]+" · "+finance.viewRight}>
           {(["all","own","none"] as const).map(scope=><option key={scope} value={scope}>{finance[scope]}</option>)}
         </select>
       </td>)}</tr></tbody></table></div>
-    {ops.notice}{latest&&<div className="notice warning"><h3>{t.latest}</h3><ul>{(["coorganizer","participant"] as const).flatMap(role=>[...Object.entries(policyLabels),...Object.entries(preparationRights),...Object.entries(discussionRights),...Object.entries(financeRights)].filter(([key])=>latest.data[role][key]!==base.initial[role][key]).map(([key])=><li key={role+key}>{t[role]} · {permissionLabel(key,ctx.locale)}: {Boolean(latest.data[role][key])?"✓":"—"}</li>))}</ul>
+    {ops.notice}{latest&&<div className="notice warning"><h3>{t.latest}</h3><ul>{(["coorganizer","participant"] as const).flatMap(role=>[...Object.entries(policyLabels),...Object.entries(preparationRights),...Object.entries(discussionRights),...Object.entries(financeRights),...Object.entries(mediaRights)].filter(([key])=>latest.data[role][key]!==base.initial[role][key]).map(([key])=><li key={role+key}>{t[role]} · {permissionLabel(key,ctx.locale)}: {Boolean(latest.data[role][key])?"✓":"—"}</li>))}</ul>
       <button type="button" className="button secondary" onClick={()=>void ops.perform(()=>save(new FormData(document.getElementById("policy-editor") as HTMLFormElement),latest.data,latest.etag))}>{t.overwrite}</button></div>}
     <Submit pending={ops.pending} t={t}/></form></div>;
 }
@@ -360,7 +372,7 @@ function People({ctx,event,eventTag,reload}:{ctx:Context;event:Event;eventTag:st
   const manage=event.allowed_actions.includes("members.manage"),owner=event.my_membership.role==="owner",editable=["draft","planning","completed"].includes(event.lifecycle??"");
   const refresh=()=>{r.reload();reload();ownership.reload();};
   function action(m:Member,op:string,label:string,reason=false) {setDialog({title:label,message:op==="members"?t.leaveHint:t.danger,fields:reason?<Field name="reason" label={t.reason} required max={1000}/>:null,run:async fd=>{await ops.write("/events/"+event.id+"/"+(op==="members"?"members/"+m.id:op.replace("{id}",m.id)),{method:op==="members"?"DELETE":"POST",body:reason?{reason:str(fd,"reason")}: {},etag:m.etag});refresh();}});}
-  return <><ResourceError resource={r} t={t}/>{ops.notice}<div className="panel list-panel">{r.data?.items.map(m=><article className="list-row member-row" key={m.id}><div><h2>{m.display_name||t.guest}</h2><p>{stateName(t,m.role)} · {stateName(t,m.state)}</p><small>{t.adults}: {m.accompanying_adults} · {t.children}: {m.accompanying_children}</small>{m.offer_expires_at&&<p>{t.seatOffer} {date(m.offer_expires_at,event.timezone??"Europe/Berlin",ctx.locale)}</p>}</div>
+  return <><ResourceError resource={r} t={t}/>{ops.notice}<div className="panel list-panel">{r.data?.items.map(m=><article className="list-row member-row" key={m.id}><div><Picture id={m.avatar_id} eventId={event.id} label="" className="media-avatar" fallback={(m.display_name||t.guest).slice(0,1).toUpperCase()}/><h2>{m.display_name||t.guest}</h2><p>{stateName(t,m.role)} · {stateName(t,m.state)}</p><small>{t.adults}: {m.accompanying_adults} · {t.children}: {m.accompanying_children}</small>{m.offer_expires_at&&<p>{t.seatOffer} {date(m.offer_expires_at,event.timezone??"Europe/Berlin",ctx.locale)}</p>}</div>
     <div className="member-actions">{owner&&editable&&m.role!=="owner"&&m.account_id&&m.state==="accepted"&&<form onSubmit={e=>submit(e,fd=>void ops.perform(async()=>{await ops.write("/events/"+event.id+"/members/"+m.id,{method:"PATCH",body:{role:str(fd,"role")},etag:m.etag});refresh();}))}><label className="sr-only" htmlFor={"role-"+m.id}>{t.role}</label><select name="role" id={"role-"+m.id} defaultValue={m.role}><option value="participant">{t.participant}</option><option value="coorganizer">{t.coorganizer}</option></select><button className="button secondary" disabled={ops.pending}>{t.changeRole}</button></form>}
       {manage&&m.role!=="owner"&&(owner||m.role!=="coorganizer")&&<div className="action-row">{m.state==="requested"&&<><button className="button secondary" onClick={()=>action(m,"members/{id}/approve",t.approve)}>{t.approve}</button><button className="button secondary" onClick={()=>action(m,"members/{id}/reject",t.reject,true)}>{t.reject}</button></>}
         {m.state==="waitlisted"&&<button className="button secondary" onClick={()=>action(m,"waitlist/{id}/offer",t.offer)}>{t.offer}</button>}{m.state==="waitlisted"&&<button className="button secondary" onClick={()=>setDialog({title:t.moveFirst,message:t.danger,fields:<Field name="reason" label={t.reason} required max={1000}/>,run:async fd=>{

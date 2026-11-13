@@ -11,6 +11,8 @@ from accounts.views import ERRORS
 from events import services as d
 from events.models import EventAudit
 from events.views import CURSOR, IDEM, MATCH, BaseView, find_event
+from materials import services as media
+from materials.models import Attachment
 
 from . import dto
 from . import serializers as s
@@ -180,6 +182,10 @@ class Messages(BaseView):
 
         def handler(user, event):
             values = parse(s.MessageCreate, request)
+            attachments = values.pop("attachment_ids", [])
+            body = values.pop("body", "")
+            if not body.strip() and not attachments:
+                raise DomainError("VALIDATION_ERROR", 422)
             identifier = values.pop("reply_to_id", None)
             reply = (
                 Message.objects.filter(pk=identifier, channel=box["channel"]).first() if identifier else None
@@ -195,8 +201,10 @@ class Messages(BaseView):
                 author=c.p.member(event, user),
                 sequence=state.message_sequence,
                 reply_to=reply,
+                body=body,
                 **values,
             )
+            media.bind(event, user, "channel", channel_id, "message", value.pk, attachments, 10)
             c.change(event, user, "message.created", value)
             return d.respond(dto.text(value, user), value, status=201)
 
@@ -242,8 +250,20 @@ def text_detail(kind):
                     raise DomainError("MODERATION_REASON_REQUIRED", 422)
                 value.body = ""
                 value.deleted = True
+                media.delete_parent(kind, value)
             else:
-                value.body = fields["body"]
+                files = fields.get("attachment_ids", [])
+                value.body = fields.get("body", value.body)
+                parent_type = "channel" if kind == "message" else value.parent_type
+                parent_id = value.channel_id if kind == "message" else value.parent_id
+                media.bind(event, user, parent_type, parent_id, kind, value.pk, files, 10)
+                if (
+                    not value.body.strip()
+                    and not Attachment.objects.filter(
+                        parent_id=value.pk, binding_kind=kind, state="ready"
+                    ).exists()
+                ):
+                    raise DomainError("VALIDATION_ERROR", 422)
                 value.edited_at = timezone.now()
             d.save(value)
             c.change(event, user, kind + (".deleted" if delete else ".edited"), value, reason)
@@ -356,12 +376,18 @@ class Comments(BaseView):
             field, module = self.parent_fields(values["parent_type"])
             c.p.write(event, user, module)
             box["field"] = field
-            box["body"] = values["body"]
+            box["body"] = values.get("body", "")
+            box["attachments"] = values.get("attachment_ids", [])
+            if not box["body"].strip() and not box["attachments"]:
+                raise DomainError("VALIDATION_ERROR", 422)
 
         def handler(user, event):
             limit("discussion-send", str(user.pk), 60, 60)
             value = Comment.objects.create(
                 event=event, body=box["body"], author=c.p.member(event, user), **{box["field"]: box["parent"]}
+            )
+            media.bind(
+                event, user, value.parent_type, value.parent_id, "comment", value.pk, box["attachments"], 10
             )
             c.change(event, user, "comment.created", value)
             return d.respond(dto.text(value, user), value, status=201)

@@ -10,6 +10,7 @@ import LiveUpdates from "./LiveUpdates";
 import { revokeViews, watchRefresh } from "@/lib/live";
 import EventsWorkspace from "./EventsWorkspace";
 import { PersonalFinances } from "./FinanceWorkspace";
+import { IdentityMedia } from "./Materials";
 import { financeCopy } from "@/lib/finance-copy";
 
 type Fields=Record<string,string>;
@@ -158,7 +159,8 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
       <label className="check"><input name="discoverable" type="checkbox" defaultChecked={account.discoverable}/>{t.discoverable}</label>
       {notice()}{button()}
     </form></div>
-    <aside className="panel side-panel"><span className="avatar">{account.display_name.slice(0,1).toUpperCase()}</span><h2>{account.display_name}</h2><p>@{account.nickname}</p><p className="private-email">{account.email}</p>
+    <aside className="panel side-panel"><IdentityMedia accountId={account.id} currentId={account.avatar_id} locale={locale}
+      editable={account.email_verified} etag={etag} onSaved={()=>void api<Account>("/me").then(result=>{setAccount(result.data);setEtag(result.etag);})}/><h2>{account.display_name}</h2><p>@{account.nickname}</p><p className="private-email">{account.email}</p>
       <Link className="button secondary" href={url("account/sessions")}>{t.sessions} →</Link>
       <button className="button secondary" disabled={pending} onClick={()=>void perform(async()=>{
         await api("/auth/logout",{method:"POST",body:{}});revokeViews();setAccount(null);router.push(url(""));

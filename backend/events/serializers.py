@@ -40,6 +40,7 @@ class OffsetDateTime(d.DateTimeField):
 
 
 class EventPatch(StrictSerializer):
+    cover_attachment_id = d.UUIDField(allow_null=True, required=False)
     title = d.CharField(max_length=160, required=False)
     description = d.CharField(max_length=10000, allow_blank=True, required=False)
     timezone = d.CharField(max_length=80, required=False)
@@ -87,6 +88,11 @@ class EventPatch(StrictSerializer):
 class EventCreate(EventPatch):
     title = d.CharField(max_length=160)
     timezone = d.CharField(max_length=80)
+
+    def validate(self, attrs):
+        if "cover_attachment_id" in attrs:
+            raise d.ValidationError("Create the event before uploading a cover")
+        return super().validate(attrs)
 
 
 class Reason(StrictSerializer):
@@ -233,6 +239,7 @@ class BlockCreate(StrictSerializer):
 
 # Explicit response allowlists; all personalized data is assembled after authorization.
 class MemberDTO(d.Serializer):
+    avatar_id = d.UUIDField(allow_null=True, required=False)
     etag = d.CharField()
     id = d.UUIDField()
     revision = d.IntegerField()
@@ -249,6 +256,7 @@ class MemberDTO(d.Serializer):
 
 
 class EventDTO(d.ModelSerializer):
+    cover_attachment_id = d.UUIDField(allow_null=True)
     owner_id = d.UUIDField()
     modules = d.DictField(child=d.BooleanField())
     etag = d.SerializerMethodField()
@@ -271,6 +279,7 @@ class EventDTO(d.ModelSerializer):
             "created_at",
             "updated_at",
             "owner_id",
+            "cover_attachment_id",
             "modules",
             "etag",
             "title",

@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Treffuno API
-  version: 0.4.0
-  description: Implemented S01 accounts, S02 event access, S03 preparation and S04
-    discussions. Later stages remain planned.
+  version: 0.6.0
+  description: Implemented S01 accounts, S02 event access, S03 preparation, S04 discussions,
+    S05 finances and S06 private media. Later stages remain planned.
 paths:
   /api/v1/accounts:
     get:
@@ -69,6 +69,512 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: ''
         '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/attachments/{attachment_id}:
+    get:
+      operationId: getAttachment
+      parameters:
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    delete:
+      operationId: deleteAttachment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ack'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/attachments/{attachment_id}/content:
+    put:
+      operationId: uploadContent
+      parameters:
+      - in: header
+        name: Content-Length
+        schema:
+          type: integer
+        required: true
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: header
+        name: X-Content-SHA256
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/attachments/{attachment_id}/download:
+    get:
+      operationId: downloadAttachment
+      parameters:
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: download
+        schema:
+          type: string
+          enum:
+          - '1'
+      - in: query
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: variant
+        schema:
+          type: string
+          enum:
+          - file
+          - thumbnail
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/attachments/{attachment_id}/finalize:
+    post:
+      operationId: finalizeUpload
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadFinalizeRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
           content:
             application/json:
               schema:
@@ -1153,6 +1659,106 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: ''
         '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/attachments:
+    post:
+      operationId: reserveUpload
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadReserveRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
           content:
             application/json:
               schema:
@@ -2515,7 +3121,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MessageCreateRequest'
-        required: true
       security:
       - cookieAuth: []
       - {}
@@ -6676,6 +7281,593 @@ paths:
                 $ref: '#/components/schemas/Error'
           description: ''
         '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/photos:
+    get:
+      operationId: listPhotos
+      parameters:
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: createPhoto
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/photos/{photo_id}:
+    get:
+      operationId: getPhoto
+      parameters:
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: photo_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    patch:
+      operationId: updatePhoto
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: photo_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPhotoPatchRequest'
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    delete:
+      operationId: deletePhoto
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: photo_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ack'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/photos/reorder:
+    put:
+      operationId: reorderPhotos
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoOrderRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoList'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
           content:
             application/json:
               schema:
@@ -11155,6 +12347,100 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/me/avatar/uploads:
+    post:
+      operationId: reserveAvatarUpload
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadReserveRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '507':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/me/blocks:
     get:
       operationId: listBlocks
@@ -12549,6 +13835,11 @@ components:
     Account:
       type: object
       properties:
+        avatar_id:
+          type:
+          - string
+          - 'null'
+          readOnly: true
         id:
           type: string
           format: uuid
@@ -12578,6 +13869,7 @@ components:
         state:
           type: string
       required:
+      - avatar_id
       - created_at
       - discoverable
       - display_name
@@ -12682,6 +13974,53 @@ components:
           maxLength: 1000
       required:
       - decision
+    AttachmentDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        etag:
+          type: string
+        display_name:
+          type: string
+        mime:
+          type: string
+        byte_size:
+          type: integer
+        is_image:
+          type: boolean
+        can_delete:
+          type: boolean
+        delete_requires_reason:
+          type: boolean
+        state:
+          type: string
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        bound_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        failure:
+          type: string
+      required:
+      - bound_at
+      - byte_size
+      - can_delete
+      - delete_requires_reason
+      - display_name
+      - etag
+      - expires_at
+      - failure
+      - id
+      - is_image
+      - mime
+      - state
     BalanceRow:
       type: object
       properties:
@@ -12765,6 +14104,24 @@ components:
       - is_self
       - member_id
       - option_ids
+    BindingKindEnum:
+      enum:
+      - message
+      - comment
+      - task
+      - cost_item
+      - album
+      - event_cover
+      - account_avatar
+      type: string
+      description: |-
+        * `message` - message
+        * `comment` - comment
+        * `task` - task
+        * `cost_item` - cost_item
+        * `album` - album
+        * `event_cover` - event_cover
+        * `account_avatar` - account_avatar
     BlockCreateRequest:
       type: object
       properties:
@@ -13128,15 +14485,19 @@ components:
       properties:
         body:
           type: string
-          minLength: 1
           maxLength: 10000
+        attachment_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 10
         parent_type:
           $ref: '#/components/schemas/ParentTypeEnum'
         parent_id:
           type: string
           format: uuid
       required:
-      - body
       - parent_id
       - parent_type
     CommentDTO:
@@ -13170,6 +14531,10 @@ components:
           type: array
           items:
             type: string
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileReference'
         body:
           type: string
         deleted:
@@ -13186,6 +14551,7 @@ components:
           format: uuid
       required:
       - allowed_actions
+      - attachments
       - author_former
       - author_is_self
       - author_member_id
@@ -13285,6 +14651,22 @@ components:
       required:
       - items
       - next_cursor
+    ContextTypeEnum:
+      enum:
+      - channel
+      - task
+      - cost_item
+      - album
+      - event_cover
+      - account_avatar
+      type: string
+      description: |-
+        * `channel` - channel
+        * `task` - task
+        * `cost_item` - cost_item
+        * `album` - album
+        * `event_cover` - event_cover
+        * `account_avatar` - account_avatar
     CorrectionDTO:
       type: object
       properties:
@@ -13321,6 +14703,12 @@ components:
     CostCreateRequest:
       type: object
       properties:
+        attachment_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 20
         title:
           type: string
           minLength: 1
@@ -13358,6 +14746,10 @@ components:
           type: integer
         etag:
           type: string
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileReference'
         title:
           type: string
         note:
@@ -13393,6 +14785,7 @@ components:
             type: string
       required:
       - allowed_actions
+      - attachments
       - estimated_amount_cents
       - etag
       - expense
@@ -13554,6 +14947,11 @@ components:
     EventCreateRequest:
       type: object
       properties:
+        cover_attachment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         title:
           type: string
           minLength: 1
@@ -13631,6 +15029,11 @@ components:
           readOnly: true
         owner_id:
           type: string
+          format: uuid
+        cover_attachment_id:
+          type:
+          - string
+          - 'null'
           format: uuid
         modules:
           type: object
@@ -13710,6 +15113,7 @@ components:
           maxLength: 10
       required:
       - allowed_actions
+      - cover_attachment_id
       - created_at
       - etag
       - finance_scope
@@ -13845,6 +15249,35 @@ components:
       required:
       - code
       - field
+    FileReference:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        etag:
+          type: string
+        display_name:
+          type: string
+        mime:
+          type: string
+        byte_size:
+          type: integer
+        is_image:
+          type: boolean
+        can_delete:
+          type: boolean
+        delete_requires_reason:
+          type: boolean
+      required:
+      - byte_size
+      - can_delete
+      - delete_requires_reason
+      - display_name
+      - etag
+      - id
+      - is_image
+      - mime
     FinancePersonDTO:
       type: object
       properties:
@@ -14211,6 +15644,11 @@ components:
     MemberDTO:
       type: object
       properties:
+        avatar_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         etag:
           type: string
         id:
@@ -14280,15 +15718,18 @@ components:
       properties:
         body:
           type: string
-          minLength: 1
           maxLength: 10000
+        attachment_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 10
         reply_to_id:
           type:
           - string
           - 'null'
           format: uuid
-      required:
-      - body
     MessageDTO:
       type: object
       properties:
@@ -14320,6 +15761,10 @@ components:
           type: array
           items:
             type: string
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileReference'
         position:
           type: integer
         body:
@@ -14345,6 +15790,7 @@ components:
           - type: 'null'
       required:
       - allowed_actions
+      - attachments
       - author_former
       - author_is_self
       - author_member_id
@@ -14467,8 +15913,13 @@ components:
       properties:
         body:
           type: string
-          minLength: 1
           maxLength: 10000
+        attachment_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 10
     PatchedBringPatchRequest:
       type: object
       properties:
@@ -14512,6 +15963,12 @@ components:
     PatchedCostPatchRequest:
       type: object
       properties:
+        attachment_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 20
         title:
           type: string
           minLength: 1
@@ -14538,6 +15995,11 @@ components:
     PatchedEventPatchRequest:
       type: object
       properties:
+        cover_attachment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         title:
           type: string
           minLength: 1
@@ -14606,6 +16068,17 @@ components:
       properties:
         role:
           $ref: '#/components/schemas/EventRoleEnum'
+    PatchedPhotoPatchRequest:
+      type: object
+      properties:
+        caption:
+          type: string
+          maxLength: 500
+        captured_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
     PatchedPollPatchRequest:
       type: object
       properties:
@@ -14636,6 +16109,11 @@ components:
     PatchedProfilePatchRequest:
       type: object
       properties:
+        avatar_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
         nickname:
           type: string
           minLength: 1
@@ -14723,6 +16201,12 @@ components:
     PatchedTaskPatchRequest:
       type: object
       properties:
+        attachment_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 20
         title:
           type: string
           minLength: 1
@@ -14759,6 +16243,78 @@ components:
       description: |-
         * `pending` - pending
         * `approved` - approved
+    PhotoCreateRequest:
+      type: object
+      properties:
+        caption:
+          type: string
+          maxLength: 500
+        captured_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        attachment_id:
+          type: string
+          format: uuid
+      required:
+      - attachment_id
+    PhotoDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        etag:
+          type: string
+        caption:
+          type: string
+        captured_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        attachment:
+          $ref: '#/components/schemas/FileReference'
+        allowed_actions:
+          type: array
+          items:
+            type: string
+      required:
+      - allowed_actions
+      - attachment
+      - caption
+      - captured_at
+      - etag
+      - id
+    PhotoList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PhotoDTO'
+        collection_etag:
+          type: string
+        allowed_actions:
+          type: array
+          items:
+            type: string
+      required:
+      - allowed_actions
+      - collection_etag
+      - items
+    PhotoOrderRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 500
+      required:
+      - ids
     PolicyDTO:
       type: object
       properties:
@@ -15797,6 +17353,12 @@ components:
     TaskCreateRequest:
       type: object
       properties:
+        attachment_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 20
         title:
           type: string
           minLength: 1
@@ -15849,6 +17411,10 @@ components:
           type: array
           items:
             type: string
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileReference'
         title:
           type: string
         description:
@@ -15911,6 +17477,7 @@ components:
       - assignee_name
       - assignment_mode
       - assignment_state
+      - attachments
       - author_is_self
       - author_member_id
       - author_name
@@ -16111,6 +17678,44 @@ components:
         confirm_overpayment:
           type: boolean
           default: false
+    UploadFinalizeRequest:
+      type: object
+      properties:
+        sha256:
+          type: string
+          minLength: 1
+          pattern: ^[0-9a-f]{64}$
+      required:
+      - sha256
+    UploadReserveRequest:
+      type: object
+      properties:
+        context_type:
+          $ref: '#/components/schemas/ContextTypeEnum'
+        context_id:
+          type: string
+          format: uuid
+        binding_kind:
+          $ref: '#/components/schemas/BindingKindEnum'
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mime:
+          type: string
+          minLength: 1
+          maxLength: 150
+        byte_size:
+          type: integer
+          maximum: 20971520
+          minimum: 1
+      required:
+      - binding_kind
+      - byte_size
+      - context_id
+      - context_type
+      - display_name
+      - mime
     VerifyRequest:
       type: object
       properties:

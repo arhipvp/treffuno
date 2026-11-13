@@ -324,6 +324,10 @@ class MeView(BaseView):
 
         def update(user):
             require_version(request, user)
+            if "avatar_id" in value:
+                from materials.services import replace_single
+
+                replace_single(None, user, "account_avatar", user.pk, value["avatar_id"])
             nickname = value.get("nickname", user.nickname)
             if nickname != user.nickname:
                 if user.nickname_changed_at and user.nickname_changed_at > timezone.now() - timedelta(
@@ -349,7 +353,8 @@ class MeView(BaseView):
                 )
                 user.nickname_changed_at = timezone.now()
             for key, val in value.items():
-                setattr(user, key, val)
+                if key != "avatar_id":
+                    setattr(user, key, val)
             user.revision += 1
             try:
                 with transaction.atomic():

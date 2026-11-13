@@ -310,11 +310,15 @@ def member_data(member):
 
 
 def event_data(event, user):
+    from materials.access import refs
+
     member = authorize(event, user)
     event.my_membership = member_data(member)
     rights = permissions(event, member)
     event.allowed_actions = [k for k, v in rights.items() if v not in {False, "none"}]
     event.finance_scope = rights.get("finances.view", "none")
+    covers = refs("event_cover", event.pk, user)
+    event.cover_attachment_id = covers[0]["id"] if covers else None
     event.occupied_seats = occupied(event)
     event.ownership_candidate = OwnershipOffer.objects.filter(
         event=event, candidate=member, state="active", expires_at__gt=timezone.now()
