@@ -124,6 +124,17 @@ for (const locale of ["de", "en"] as const) test("finance journey " + locale, as
     await expect(member.getByRole("heading", {name: t.balances, exact: true})).toBeVisible();
     await expect(member.getByText(t.settled, {exact: false})).toBeVisible();
     await expect(member.getByRole("link", {name: "Picnic supplies", exact: true})).toBeVisible();
+    const payer = (await (await memberContext.request.get("/api/v1" + root + "/participation")).json()).id;
+    const recorded = await write(context.request, root + "/costs", {
+      title: "Recorded for participant",
+      expense: {payer_member_id: payer, occurred_on: "2026-11-13", amount_cents: 1000,
+        split: {method: "equal", shares: [{member_id: payer}, {member_id: owner}]}},
+    });
+    await member.goto("/" + locale + "/account/finances/" + id + "/costs/" + recorded.body.id);
+    dialog = await openDialog(member, t.confirm_payer);
+    await expect(dialog.getByRole("list", {name: t.shares}).getByRole("listitem")).toHaveCount(2);
+    await save(member, locale);
+    await expect(member.getByRole("list", {name: t.shares}).getByRole("listitem")).toHaveCount(1);
     expect(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await member.screenshot({path: info.outputPath("finance-statement-" + locale + ".png"), fullPage: true});
   } finally {

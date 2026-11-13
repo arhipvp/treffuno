@@ -76,6 +76,13 @@ def can_edit(item, member, actual=False):
     )
 
 
+def can_revise(item, member):
+    return can_edit(item, member, actual=True) and (
+        workspace(item.event, member) == "all"
+        or not item.active_expense_revision.shares.exclude(member=member).exists()
+    )
+
+
 def own_costs(query, member, include_authored=True):
     related = Q(expense_revisions__payer=member) | Q(expense_revisions__shares__member=member)
     if include_authored:

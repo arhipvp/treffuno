@@ -244,6 +244,56 @@ def test_other_payer_policy_and_revoked_visibility(logged, event, ledger):
     assert "finance_revision" not in statement["balances"] and len(statement["balances"]["balances"]) == 1
 
 
+def test_personal_payer_review_ends_on_confirmation(logged, event, ledger):
+    owner, [(payer, second), (other, third)] = ledger
+    root = base(event)
+    item = paid(logged, event, payer, [owner, payer, other])
+    cost = root + f"/costs/{item['id']}"
+    event.policy["participant"]["finances.view"] = "own"
+    event.policy["participant"]["members.view"] = False
+    event.policy["participant"]["tasks.assign"] = False
+    set_policy(logged, event, event.policy)
+    personal = data(second, event, f"/costs/{item['id']}")["expense"]
+    assert len(personal["shares"]) == 3
+    assert not any(row["member"]["name"] for row in personal["shares"] if not row["member"]["is_self"])
+    assert len(data(third, event, f"/costs/{item['id']}")["expense"]["shares"]) == 1
+    ok(call(second, root + "/leave", {}, obj=payer))
+    statement = ok(second.get(f"/api/v1/me/finances/{event.pk}"))
+    assert len(statement["costs"]["items"][0]["expense"]["shares"]) == 3
+    decision = {"expense_revision_id": personal["id"], "amount_cents": personal["amount_cents"]}
+    key = str(uuid.uuid4())
+    assert (
+        update(second, cost + "/payer-confirm", personal, decision | {"amount_cents": 1}).status_code == 409
+    )
+    for _ in range(2):
+        result = ok(update(second, cost + "/payer-confirm", personal, decision, key=key))
+        assert [share["member_id"] for share in result["expense"]["shares"]] == [str(payer.pk)]
+    assert EventAudit.objects.filter(action="cost_item.payer_confirmed").count() == 1
+
+
+def test_revision_requires_visible_distribution(logged, event, ledger):
+    owner, [(payer, second), _] = ledger
+    root = base(event)
+    item = paid(second, event, payer, [owner, payer])
+    event.policy["participant"]["finances.view"] = "own"
+    set_policy(logged, event, event.policy)
+    current = data(second, event, f"/costs/{item['id']}")
+    assert "revise" not in current["allowed_actions"]
+    assert (
+        update(
+            second,
+            root + f"/costs/{item['id']}/revisions",
+            current,
+            {
+                **expense(payer, [payer], 1500),
+                "reason": "Incomplete projection",
+            },
+        ).status_code
+        == 403
+    )
+    assert ExpenseRevision.objects.count() == 1
+
+
 def test_exit_archival_and_transfer_corrections(logged, event, ledger):
     owner, [(b, second), (c, third)] = ledger
     root = base(event)

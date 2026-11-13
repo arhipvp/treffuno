@@ -54,9 +54,10 @@ class Projection:
         authored = revision.item.author_id == self.member.pk and not self.personal_only
         if self.scope != "all" and not owns and not authored:
             return None
+        payer_review = payer_self and current and revision.payer_state == "pending"
         visible_shares = (
             shares
-            if self.scope == "all"
+            if self.scope == "all" or payer_review
             else [share for share in shares if share.member_id == self.member.pk]
         )
         return {
@@ -95,7 +96,7 @@ class Projection:
             "member": self.person(share.member_id),
             "amount_cents": share.amount_cents,
             "state": share.state,
-            "reason": share.reason,
+            "reason": share.reason if own or self.scope == "all" else "",
             "decision_basis": share.decision_basis,
             "input_weight": share.input_weight,
             "basis_points": share.basis_points,
@@ -121,7 +122,9 @@ class Projection:
             and item.state == "paid"
             and access.can_edit(item, self.member, actual=True)
         ):
-            allowed += ["edit", "revise", "void"]
+            allowed += ["edit", "void"]
+            if access.can_revise(item, self.member):
+                allowed.append("revise")
         task = (
             item.task_id
             if not self.personal_only

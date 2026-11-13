@@ -370,6 +370,12 @@ def cost_action(operation, serializer):
                 access.writable(event, member, actual=True)
                 if not access.can_edit(item, member, actual=True):
                     raise DomainError("ACCESS_DENIED", 403)
+                if (
+                    operation == "reviseExpense"
+                    and item.state == "paid"
+                    and not access.can_revise(item, member)
+                ):
+                    raise DomainError("ACCESS_DENIED", 403)
             box.update(item=item, member=member)
 
         def handler(user, event):
