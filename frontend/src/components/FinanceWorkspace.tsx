@@ -28,8 +28,8 @@ function label(value: string, t: FinanceCopy) {
   return t[value as keyof FinanceCopy] ?? value;
 }
 
-function RowButton({ name, run }: {name: string; run: () => void}) {
-  return <button type="button" className="button secondary" onClick={run}>{name}</button>;
+function RowButton({ name, run, disabled }: {name: string; run: () => void; disabled?: boolean}) {
+  return <button type="button" className="button secondary" onClick={run} disabled={disabled}>{name}</button>;
 }
 
 function Problem({ error, t, loading }: {error: unknown; t: FinanceCopy; loading?: boolean}) {
@@ -379,6 +379,7 @@ function Transfers({ event, locale }: {event: Event; locale: Locale}) {
       {transfers.data && <>
         <div className="action-row">
           {transfers.data.allowed_actions.map(action => <RowButton key={action} name={label(action, t)}
+            disabled={!people.some(person => !person.is_self)}
             run={() => ops.set(transferCreate(root + "/transfers", people, locale, action === "draft_transfer"))}/>)}
           <More cursor={participants.next} load={participants.more} t={t}/>
         </div>

@@ -75,7 +75,26 @@ for (const locale of ["de", "en"] as const) test("finance journey " + locale, as
     await expect(member.getByText("Synthetic finance comment", {exact: true})).toBeVisible();
     await openDialog(member, t.approve);
     await save(member, locale);
+    // Transfers can load before either source of recipient options.
+    let releaseRecipients!: () => void;
+    const recipients = new Promise<void>(resolve => { releaseRecipients = resolve; });
+    await member.route("**/api/v1" + root + "/members", async route => {
+      await recipients;
+      await route.continue();
+    });
+    await member.route("**/api/v1" + root + "/balances", async route => {
+      await recipients;
+      await route.continue();
+    });
     await member.goto(url + "/balances");
+    const recordTransfer = member.getByRole("button", {name:t.record_transfer, exact:true});
+    try {
+      await expect(recordTransfer).toBeVisible();
+      await expect(recordTransfer).toBeDisabled();
+    } finally {
+      releaseRecipients();
+    }
+    await expect(recordTransfer).toBeEnabled();
     dialog = await openDialog(member, t.record_transfer);
     await dialog.getByLabel(t.receiver, {exact: true}).selectOption(owner);
     await dialog.getByLabel(t.amount, {exact: true}).fill(locale === "de" ? "15,00" : "15.00");
