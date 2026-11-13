@@ -312,7 +312,9 @@ def member_data(member):
 def event_data(event, user):
     member = authorize(event, user)
     event.my_membership = member_data(member)
-    event.allowed_actions = [k for k, v in permissions(event, member).items() if v not in {False, "none"}]
+    rights = permissions(event, member)
+    event.allowed_actions = [k for k, v in rights.items() if v not in {False, "none"}]
+    event.finance_scope = rights.get("finances.view", "none")
     event.occupied_seats = occupied(event)
     event.ownership_candidate = OwnershipOffer.objects.filter(
         event=event, candidate=member, state="active", expires_at__gt=timezone.now()

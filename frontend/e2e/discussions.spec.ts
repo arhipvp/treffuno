@@ -1,21 +1,13 @@
-import { expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { test } from "./fixtures";
 import { eventCopy } from "../src/lib/events-copy";
 import { preparationCopy } from "../src/lib/preparation-copy";
 import { discussionCopy } from "../src/lib/discussion-copy";
 import type { Locale } from "../src/lib/i18n";
 
-const origin=process.env.BASE_URL??"http://localhost:18090",password="River!Forest#Purple82";
-async function write(request:APIRequestContext,path:string,body:unknown={},method="POST",etag?:string){
-  const csrf=(await (await request.get("/api/v1/auth/csrf")).json()).csrf_token;
-  const result=await request.fetch("/api/v1"+path,{method,data:body,headers:{Origin:origin,"X-CSRFToken":csrf,"Idempotency-Key":crypto.randomUUID(),...(etag?{"If-Match":etag}:{})}});
-  expect(result.ok(),await result.text()).toBe(true);return {body:await result.json(),etag:result.headers().etag};
-}
-async function person(context:BrowserContext,mail:APIRequestContext,locale:Locale,suffix:string,name:string){
-  const email=`talk-${suffix}@example.invalid`;await write(context.request,"/auth/register",{email,nickname:"talk_"+suffix,password,display_name:name,locale,adult_confirmed:true});
-  let token="";await expect.poll(async()=>{const inbox=await (await mail.get("/__dev/mail/api/v1/messages")).json();for(const message of inbox.messages??[])if(message.To?.some((value:{Address:string})=>value.Address===email)){const detail=await (await mail.get("/__dev/mail/api/v1/message/"+message.ID)).json();token=String(detail.Text).match(/#token=([A-Za-z0-9_-]+)/)?.[1]??"";if(token)return true;}return false;},{timeout:60000}).toBe(true);
-  await write(context.request,"/auth/verify-email",{token});return (await write(context.request,"/auth/login",{email,password})).body;
-}
+import { person, write } from "./actors";
+
+const origin=process.env.BASE_URL??"http://localhost:18090";
 function message(page:Page,body:string){return page.locator(".message-card").filter({has:page.locator(".rich-text").filter({hasText:body})});}
 async function save(page:Page,locale:Locale){await page.getByRole("dialog").getByRole("button",{name:discussionCopy(locale).save,exact:true}).click();await expect(page.getByRole("dialog")).toHaveCount(0);}
 async function saveEventForm(page:Page,locale:Locale,id:"policy-editor"|"settings-editor"){

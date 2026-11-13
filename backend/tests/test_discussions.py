@@ -245,7 +245,7 @@ def test_comments_parent_permissions_and_history(logged, event, another):
             base(event) + "/comments",
             {"parent_type": "cost_item", "parent_id": task["id"], "body": "No"},
         ).status_code
-        == 422
+        == 404
     )
 
 

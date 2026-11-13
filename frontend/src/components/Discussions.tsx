@@ -38,7 +38,7 @@ function dialogAllowed(spec:DialogSpec,event:EventDTO,channel?:Channel|null){
   if(!event.modules.discussions||!["draft","planning","completed"].includes(event.lifecycle??""))return false;
   const write=event.allowed_actions.includes("discussions.write"),moderate=event.allowed_actions.includes("discussions.moderate");
   if(spec.mode==="topic")return spec.channel?moderate||spec.channel.kind==="topic"&&spec.channel.author_is_self&&write:write;
-  if(spec.record&&"parent_type" in spec.record&&!event.modules.tasks)return false;
+  if(spec.record&&"parent_type" in spec.record&&!event.modules[spec.record.parent_type==="task"?"tasks":"finances"])return false;
   return spec.mode==="delete"&&moderate||write&&!!spec.record?.author_is_self&&(!channel||channel.state==="open");
 }
 
@@ -63,7 +63,8 @@ function Composer({event,locale,path,allowed,reply,clearReply,saved,comment=fals
   const quote=useData<Message>(reply?`/events/${event.id}/messages/${reply}`:null);
   useEffect(()=>{if(reply)input.current?.focus();},[reply]);
   async function submit(form:FormEvent<HTMLFormElement>){form.preventDefault();if(pending||!body.trim())return;setPending(true);setError(null);
-    const target=comment?{body,parent_type:"task",parent_id:path.split("parent_id=")[1]}:{body,reply_to_id:reply};
+    const parent=new URLSearchParams(path.split("?")[1]);
+    const target=comment?{body,parent_type:parent.get("parent_type"),parent_id:parent.get("parent_id")}:{body,reply_to_id:reply};
     if(attempt.current.body!==body||attempt.current.reply!==reply)attempt.current={body,reply,key:crypto.randomUUID()};saveDraft(identity,attempt.current);
     try{await api(path.split("?")[0],{method:"POST",body:target,key:attempt.current.key});clearDraft(identity);setBody("");clearReply();attempt.current={body:"",reply:null,key:crypto.randomUUID()};await saved();input.current?.focus();}catch(e){setError(e);}finally{setPending(false);}
   }
@@ -123,13 +124,32 @@ export default function Discussions({event,locale,channelId}:{event:EventDTO;loc
 }
 
 export function TaskDiscussion({event,locale,taskId}:{event:EventDTO;locale:Locale;taskId:string}){
-  const t=discussionCopy(locale),[dialog,setDialog]=useState<DialogSpec|null>(null),task=useData<S["TaskDTO"]>(`/events/${event.id}/tasks/${taskId}`),path=`/events/${event.id}/comments?parent_type=task&parent_id=${taskId}`,comments=useData<CommentPage>(path,value=>setDialog(previous=>previous?.record&&!value.items.find(row=>row.id===previous.record!.id)?.allowed_actions.includes(previous.mode)?null:previous),()=>setDialog(null));
+  const t=discussionCopy(locale),task=useData<S["TaskDTO"]>(`/events/${event.id}/tasks/${taskId}`);
+  return <><Link className="text-link" href={`/${locale}/events/${event.id}/preparation/tasks`}>← {t.backTasks}</Link><h2>{t.taskDetails}</h2>
+    {!!task.error&&<p role="alert">{errorText(task.error,t)}</p>}
+    {task.data&&(event.modules.tasks||["owner","coorganizer"].includes(event.my_membership.role))&&<div className="panel"><h3>{task.data.title}</h3><p>{task.data.description}</p></div>}
+    <ParentComments event={event} locale={locale} parentType="task" parentId={taskId}/>
+  </>;
+}
 
-  const readable=canRead(event)&&(event.modules.tasks||["owner","coorganizer"].includes(event.my_membership.role));
+export function ParentComments({event,locale,parentType,parentId}:{event:EventDTO;locale:Locale;parentType:"task"|"cost_item";parentId:string}){
+  const parentModule=parentType==="task"?"tasks":"finances",organizer=["owner","coorganizer"].includes(event.my_membership.role);
+  const readable=canRead(event)&&(event.modules[parentModule]||organizer);
   useEffect(()=>{if(!readable)clearDiscussionDrafts(event.id);},[readable,event.id]);
-  return <><Link className="text-link" href={`/${locale}/events/${event.id}/preparation/tasks`}>← {t.backTasks}</Link><h2>{t.taskDetails}</h2>{!!task.error&&<p role="alert">{errorText(task.error,t)}</p>}{task.data&&(event.modules.tasks||["owner","coorganizer"].includes(event.my_membership.role))&&<div className="panel"><h3>{task.data.title}</h3><p>{task.data.description}</p></div>}
-    {readable?<section className="task-comments"><h3>{t.comments}</h3>{!!comments.error&&<p role="alert">{errorText(comments.error,t)}</p>}{comments.data?.items.length===0&&<p>{t.emptyComments}</p>}{comments.data?.items.slice().reverse().map(record=><RecordCard key={record.id} record={record} event={event} locale={locale} action={(mode,value)=>setDialog({mode,title:mode==="edit"?t.edit:t.remove,record:value})}/>)}{comments.data?.next_cursor&&<button className="button secondary" onClick={()=>void comments.more()}>{t.more}</button>}<Composer event={event} locale={locale} path={path} allowed={comments.data?.allowed_actions.includes("create")??false} reply={null} clearReply={()=>{}} saved={comments.reload} comment/></section>:<p role="alert">{t.disabled}</p>}
-    {readable&&dialog&&dialogAllowed(dialog,event)&&comments.data?.items.find(row=>row.id===dialog.record?.id)?.allowed_actions.includes(dialog.mode)&&<Dialog spec={dialog} event={event} locale={locale} close={()=>setDialog(null)} saved={comments.reload}/>}</>;
+  if(!readable)return <p role="alert">{discussionCopy(locale).disabled}</p>;
+  const path=`/events/${event.id}/comments?parent_type=${parentType}&parent_id=${parentId}`;
+  return <CommentThread key={path} event={event} locale={locale} path={path}/>;
+}
+
+function CommentThread({event,locale,path}:{event:EventDTO;locale:Locale;path:string}){
+  const t=discussionCopy(locale),[dialog,setDialog]=useState<DialogSpec|null>(null);
+  const comments=useData<CommentPage>(path,value=>setDialog(previous=>previous?.record&&!value.items.find(row=>row.id===previous.record!.id)?.allowed_actions.includes(previous.mode)?null:previous),()=>{
+    setDialog(null);
+    clearDraft(event.my_membership.id+path);
+  });
+  return <>
+    <section className="task-comments"><h3>{t.comments}</h3>{!!comments.error&&<p role="alert">{errorText(comments.error,t)}</p>}{comments.data?.items.length===0&&<p>{t.emptyComments}</p>}{comments.data?.items.slice().reverse().map(record=><RecordCard key={record.id} record={record} event={event} locale={locale} action={(mode,value)=>setDialog({mode,title:mode==="edit"?t.edit:t.remove,record:value})}/>)}{comments.data?.next_cursor&&<button className="button secondary" onClick={()=>void comments.more()}>{t.more}</button>}{comments.data&&<Composer event={event} locale={locale} path={path} allowed={comments.data.allowed_actions.includes("create")} reply={null} clearReply={()=>{}} saved={comments.reload} comment/>}</section>
+    {dialog&&dialogAllowed(dialog,event)&&comments.data?.items.find(row=>row.id===dialog.record?.id)?.allowed_actions.includes(dialog.mode)&&<Dialog spec={dialog} event={event} locale={locale} close={()=>setDialog(null)} saved={comments.reload}/>}</>;
 }
 
 export function EventHistory({event,locale}:{event:EventDTO;locale:Locale}){

@@ -90,8 +90,25 @@ def visible(user, resource_type, resource_id, event_id, channel_id=None):
             item = Comment.objects.filter(pk=resource_id, event=event).first()
             if not item:
                 return False
-            parent(event, user, "task", item.task_id)
+            parent(event, user, item.parent_type, item.parent_id)
             return channel_id is None
+        if resource_type in {"cost_item", "expense_group", "transfer"}:
+            from finances import access as f
+            from finances.models import CostItem, Transfer
+
+            member = f.membership(event, user)
+            scope = f.require_workspace(event, member)
+            if channel_id is not None:
+                return False
+            if resource_type == "cost_item":
+                item = CostItem.objects.filter(event=event, pk=resource_id).first()
+                return bool(item and (scope == "all" or f.related_to_current_cost(item, member)))
+            if resource_type == "transfer":
+                transfers = Transfer.objects.filter(event=event, pk=resource_id)
+                return (transfers if scope == "all" else f.own_transfers(transfers, member)).exists()
+            if scope == "all":
+                return True
+            return f.visible_groups(event, member, scope).filter(pk=resource_id).exists()
         modules = {"program_item": None, "task": "tasks", "poll": "polls", "bring_item": "bring"}
         if resource_type in modules:
             from preparation.models import BringItem, Poll, ProgramItem, Task

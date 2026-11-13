@@ -46,14 +46,39 @@ class Message(Versioned):
 
 class Comment(Versioned):
     event = models.ForeignKey("events.Event", on_delete=models.CASCADE)
-    task = models.ForeignKey("preparation.Task", on_delete=models.CASCADE, related_name="comments")
+    task = models.ForeignKey("preparation.Task", null=True, on_delete=models.CASCADE, related_name="comments")
+    cost_item = models.ForeignKey(
+        "finances.CostItem", null=True, on_delete=models.CASCADE, related_name="comments"
+    )
     author = models.ForeignKey("events.Membership", null=True, on_delete=models.SET_NULL)
     body = models.TextField()
     edited_at = models.DateTimeField(null=True)
     deleted = models.BooleanField(default=False)
 
     class Meta:
-        indexes = [models.Index(fields=["task", "created_at", "id"])]
+        indexes = [
+            models.Index(fields=["task", "created_at", "id"]),
+            models.Index(fields=["cost_item", "created_at", "id"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(task__isnull=False, cost_item__isnull=True)
+                | Q(task__isnull=True, cost_item__isnull=False),
+                name="comment_exactly_one_parent",
+            )
+        ]
+
+    @property
+    def parent_type(self):
+        return "task" if self.task_id else "cost_item"
+
+    @property
+    def parent_id(self):
+        return self.task_id or self.cost_item_id
+
+    @property
+    def parent_module(self):
+        return "tasks" if self.task_id else "finances"
 
 
 class ReadMarker(Versioned):

@@ -1,4 +1,4 @@
-"""Full S01/S02/S03/S04 verification. Isolated synthetic data and loopback services."""
+"""Full S01 to S05 verification. Isolated synthetic data and loopback services."""
 import argparse
 import os
 import re
@@ -54,6 +54,7 @@ def main():
         "assert not os.path.exists('/app/tests'); "
         "assert importlib.util.find_spec('preparation'); "
         "assert importlib.util.find_spec('discussions'); assert importlib.util.find_spec('realtime'); "
+        "assert importlib.util.find_spec('finances'); "
         "assert not any(n in {'.env','.local','AGENTS.md'} "
         "for _,ds,fs in os.walk('/app') for n in ds+fs)")
     run("docker", "run", "--rm", "--network", "none", "treffuno-frontend:local", "node", "-e",
@@ -76,7 +77,11 @@ def main():
         run(npm, "run", "test:e2e", cwd=ROOT / "frontend",
             env={**os.environ, "BASE_URL": "http://localhost:18090"})
         logs = compose(True, "logs", "--no-color", "backend", "frontend", "worker", "scheduler", "realtime", capture=True).stdout
-        assert not re.search(r"#token=|River!Forest|New!Copper|[\w.+-]+@example\.invalid|S04 private body|Task comment|Retained edit|Polling fallback text", logs), "Private data in service logs"
+        assert not re.search(
+            r"#token=|River!Forest|New!Copper|[\w.+-]+@example\.invalid|S04 private body|Task comment|"
+            r"Retained edit|Polling fallback text|Synthetic finance comment|Retained cost input|Concurrent cost edit",
+            logs,
+        ), "Private data in service logs"
     # Recreate the application and database container; named volumes must survive.
     with urllib.request.urlopen("http://localhost:18090/health/ready/", timeout=10) as response:
         assert response.status == 200
@@ -100,7 +105,11 @@ def main():
                 "from discussions.models import Message, Comment; "
                 "assert Message.objects.filter(channel__event__title__startswith='S04 ',deleted=False).exists(); "
                 "assert Comment.objects.filter(event__title__startswith='S04 ',deleted=False).exists()")
-    print("S01/S02/S03/S04 checks passed. Test environment remains on loopback port 18090.", flush=True)
+        backend("python", "manage.py", "shell", "-c",
+                "from finances.models import CostItem, Transfer; "
+                "assert CostItem.objects.filter(event__title__startswith='S05 ',state='paid').exists(); "
+                "assert Transfer.objects.filter(event__title__startswith='S05 ',state='confirmed').exists()")
+    print("S01 to S05 checks passed. Test environment remains on loopback port 18090.", flush=True)
 
 
 if __name__ == "__main__":
