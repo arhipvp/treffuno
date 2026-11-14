@@ -129,18 +129,28 @@ class EventView(BaseView):
             d.editable(event)
             d.match(request, event)
             value = parse(s.EventPatch, request, event)
-            info = {"title", "description", "city", "venue", "online_url"}
+            info = {"title", "description", "city", "venue", "online_url", "cover_attachment_id"}
             if set(value) & info:
                 d.authorize(event, user, "event.info.write")
             if set(value) - info:
                 d.authorize(event, user, "event.schedule.write")
+            if "cover_attachment_id" in value:
+                from materials.services import replace_single
+
+                replace_single(event, user, "event_cover", event.pk, value.pop("cover_attachment_id"))
             for key, val in value.items():
                 setattr(event, key, val)
             d.save(event)
             d.audit(event, user, "event.updated")
             return d.respond(d.event_data(event, user), event)
 
-        return d.mutation(request, "updateEvent", update, event_id)
+        return d.mutation(
+            request,
+            "updateEvent",
+            update,
+            event_id,
+            replay_transform=lambda user, event, body: d.event_data(event, user),
+        )
 
     @extend_schema(
         operation_id="deleteEvent",
@@ -264,7 +274,23 @@ class MembersView(BaseView):
         query = event.memberships.select_related("account", "event")
         if not rights.get("members.manage"):
             query = query.filter(state="accepted")
-        return Response(d.page(request, query, f"{user.pk}:{event_id}:members", d.member_data))
+        from materials.models import Attachment
+
+        def render(member):
+            result = d.member_data(member)
+            if member.account_id and member.state == "accepted":
+                result["avatar_id"] = (
+                    Attachment.objects.filter(
+                        binding_kind="account_avatar",
+                        parent_id=member.account_id,
+                        state="ready",
+                    )
+                    .values_list("pk", flat=True)
+                    .first()
+                )
+            return result
+
+        return Response(d.page(request, query, f"{user.pk}:{event_id}:members", render))
 
 
 class ParticipationView(BaseView):

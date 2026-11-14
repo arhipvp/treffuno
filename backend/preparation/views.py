@@ -198,6 +198,22 @@ def resource_view(resource, detail=False):
                     raise DomainError("NOT_FOUND", 404)
                 d.match(request, item)
                 values = parse(s.Reason if delete else patch_s, request, event, item)
+                if resource == "tasks":
+                    from materials import services as media
+
+                    if delete:
+                        media.delete_task(item)
+                    else:
+                        media.bind(
+                            event,
+                            user,
+                            "task",
+                            item.pk,
+                            "task",
+                            item.pk,
+                            values.pop("attachment_ids", []),
+                            20,
+                        )
                 if delete:
                     (service.delete if resource == "program" else service.remove)(
                         item, user, values["reason"]

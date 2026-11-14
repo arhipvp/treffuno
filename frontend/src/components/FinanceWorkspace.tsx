@@ -8,6 +8,7 @@ import { financeCopy, type FinanceCopy } from "@/lib/finance-copy";
 import type { Locale } from "@/lib/i18n";
 import { useResource } from "@/lib/use-resource";
 import { ParentComments } from "./Discussions";
+import { Files, ParentFiles } from "./Materials";
 import {
   cents, expenseBody, ExpenseFields, Field, financeDate, FinanceDialog, financeError, input, money, moneyInput,
   type Mutation, type Person, PersonField, personName,
@@ -280,6 +281,10 @@ function CostDetail({ eventId, costId, event, locale }: {eventId: string; costId
       <article className="panel"><h2>{item.title || t.history}</h2>
         <p>{label(item.state, t)}</p>
         {item.note && <p>{item.note}</p>}
+        {event ? <ParentFiles event={event} locale={locale} kind="cost_item" parentId={costId}
+          endpoint={path} etag={item.etag} rows={item.attachments}
+          editable={item.allowed_actions.includes("edit")} reload={resource.reload}/>
+          : <Files rows={item.attachments} locale={locale}/>}
         {item.estimated_amount_cents != null && <p>{t.estimate} · {money(item.estimated_amount_cents, locale)}</p>}
         {item.task_id && <p><Link href={back.replace(/\/costs$/, "") + "/preparation/tasks/" + item.task_id}>{t.task}</Link></p>}
         {expense && <ExpenseCard expense={expense} locale={locale} confirm={() => mutate("confirm_payer")} shareAction={(share, action) => mutate(action, share)}/>}

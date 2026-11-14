@@ -104,6 +104,8 @@ class Projection:
         }
 
     def cost(self, item):
+        from materials.access import refs
+
         revision = item.active_expense_revision
         expense = self.expense(revision, item.state == "paid") if revision else None
         allowed = []
@@ -143,6 +145,7 @@ class Projection:
         show_workspace_metadata = not self.personal_only and (not revision or expense is not None)
         return {
             **version(item),
+            "attachments": [] if item.deleted else refs("cost_item", item.pk, self.member.account),
             "title": item.title if not revision or expense else "",
             "note": item.note if public_metadata else "",
             "group_id": item.group_id if show_workspace_metadata else None,

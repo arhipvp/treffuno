@@ -63,6 +63,7 @@ class PasswordSerializer(StrictSerializer):
 
 
 class ProfilePatchSerializer(StrictSerializer):
+    avatar_id = serializers.UUIDField(allow_null=True, required=False)
     nickname = serializers.RegexField(r"^[a-z0-9_]{3,30}$", required=False)
     display_name = serializers.CharField(min_length=1, max_length=80, required=False)
     locale = serializers.ChoiceField(choices=["de", "en"], required=False)
@@ -83,6 +84,7 @@ class ProfilePatchSerializer(StrictSerializer):
 
 
 class AccountSerializer(serializers.Serializer):
+    avatar_id = serializers.SerializerMethodField()
     id = serializers.UUIDField()
     revision = serializers.IntegerField()
     created_at = serializers.DateTimeField()
@@ -98,6 +100,20 @@ class AccountSerializer(serializers.Serializer):
 
     def get_email_verified(self, obj) -> bool:
         return obj.email_verified_at is not None
+
+    def get_avatar_id(self, obj) -> str | None:
+        from materials.models import Attachment
+
+        identifier = (
+            Attachment.objects.filter(
+                binding_kind="account_avatar",
+                parent_id=obj.pk,
+                state="ready",
+            )
+            .values_list("pk", flat=True)
+            .first()
+        )
+        return str(identifier) if identifier else None
 
 
 class AccountSummarySerializer(serializers.Serializer):

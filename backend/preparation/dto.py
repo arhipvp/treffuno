@@ -70,6 +70,8 @@ def program(obj, user, peers=None):
 
 
 def task(obj, user):
+    from materials.access import refs
+
     event = obj.event
     membership = c.member(event, user)
     limited = not c.can_read(event, user, "tasks")
@@ -121,6 +123,7 @@ def task(obj, user):
         | {
             "title": obj.title,
             "description": "" if limited else obj.description,
+            "attachments": [] if limited or obj.deleted else refs("task", obj.pk, user),
             "group_label": "" if limited else obj.group_label,
             "due_at": obj.due_at,
             "state": obj.state,
@@ -290,6 +293,8 @@ def project(body, obj, user, kind):
     result = dict(body)
     current = {"task": task, "poll": poll, "bring": bring, "program": program}[kind](obj, user)
     result["allowed_actions"] = current["allowed_actions"]
+    if kind == "task":
+        result["attachments"] = current["attachments"]
     if not c.visible_names(obj.event, user):
         for prefix in (
             ["author", "assignee"] if kind == "task" else ["author"] if kind in {"poll", "bring"} else []

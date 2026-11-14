@@ -1,6 +1,7 @@
 from rest_framework import serializers as d
 
 from accounts.serializers import StrictSerializer
+from materials.serializers import AttachmentRefs, FileReference
 
 from .models import MAX_CENTS
 
@@ -70,6 +71,7 @@ class ReviseExpense(ExpenseInput):
 
 
 class CostPatch(StrictSerializer):
+    attachment_ids = AttachmentRefs(required=False)
     title = d.CharField(max_length=160, required=False)
     note = d.CharField(max_length=2000, allow_blank=True, required=False)
     group_id = d.UUIDField(allow_null=True, required=False)
@@ -162,6 +164,7 @@ class ExpenseDTO(VersionDTO):
 
 
 class CostDTO(VersionDTO):
+    attachments = FileReference(many=True)
     title = d.CharField()
     note = d.CharField()
     group_id = d.UUIDField(allow_null=True)

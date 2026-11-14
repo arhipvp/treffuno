@@ -60,6 +60,9 @@ class ProgramCreate(ProgramPatch):
 
 
 class TaskPatch(StrictSerializer):
+    from materials.serializers import AttachmentRefs
+
+    attachment_ids = AttachmentRefs(required=False)
     title = d.CharField(max_length=160, required=False)
     description = d.CharField(max_length=10000, allow_blank=True, required=False)
     group_label = d.CharField(max_length=80, allow_blank=True, required=False)
@@ -232,6 +235,9 @@ class ProgramDTO(BaseDTO):
 
 
 class TaskDTO(BaseDTO):
+    from materials.serializers import FileReference
+
+    attachments = FileReference(many=True)
     title = d.CharField()
     description = d.CharField()
     group_label = d.CharField()

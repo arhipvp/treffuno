@@ -208,6 +208,10 @@ def idempotent(request, operation, handler):
             if not hmac.compare_digest(replay.request_digest, digest):
                 raise DomainError("IDEMPOTENCY_CONFLICT", 409)
             response = Response(json.loads(decrypt(replay.response_ciphertext)), status=replay.status)
+            if operation == "updateMe":
+                from .serializers import AccountSerializer
+
+                response.data["avatar_id"] = AccountSerializer(user).data["avatar_id"]
             response["X-Operation-Id"] = str(replay.operation_id)
             if isinstance(response.data, dict) and "revision" in response.data:
                 response["ETag"] = f'"account:{user.id}:{response.data["revision"]}"'
