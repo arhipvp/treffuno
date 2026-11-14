@@ -29,7 +29,7 @@ class Preferences(models.Model):
 class Notice(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    event = models.ForeignKey("events.Event", on_delete=models.CASCADE)
+    event = models.ForeignKey("events.Event", on_delete=models.CASCADE, null=True)
     kind = models.CharField(max_length=35)
     subject_id = models.UUIDField()
     subject_revision = models.CharField(max_length=64)
@@ -41,6 +41,7 @@ class Notice(models.Model):
             models.UniqueConstraint(
                 fields=["recipient", "event", "kind", "subject_id", "subject_revision"],
                 name="unique_notice_revision",
+                nulls_distinct=False,
             )
         ]
         indexes = [models.Index(fields=["recipient", "-created_at", "-id"])]

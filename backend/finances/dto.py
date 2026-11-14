@@ -29,7 +29,9 @@ class Projection:
         visible = own or self.rights.get("members.view") or (counterparty and self.scope == "own")
         return {
             "member_id": identifier,
-            "name": row.account.display_name if visible and row.account_id else "",
+            "name": row.account.display_name
+            if visible and row.account_id and row.account.state == "active"
+            else "",
             "is_self": own,
             "former": row.state != "accepted",
         }
@@ -85,7 +87,7 @@ class Projection:
     def share(self, share, current):
         own = share.member_id == self.member.pk
         allowed = []
-        if current and own and share.amount_cents:
+        if current and own and share.amount_cents and share.state != "withdrawn":
             if share.state != "approved":
                 allowed.append("approve")
             if share.state != "disputed":
@@ -170,7 +172,7 @@ class Projection:
             allowed.append("cancel")
         if receiver and value.state == "pending":
             allowed += ["confirm", "reject"]
-        if related and value.state == "confirmed":
+        if related and value.state == "confirmed" and value.sender.account_id and value.receiver.account_id:
             if not pending:
                 allowed.append("request_correction")
             elif pending.requested_by_id != self.member.pk:

@@ -23,6 +23,8 @@ CATEGORY = {
     "message": "chat",
     "comment": "chat",
     "important_event_change": "important_changes",
+    "owner_deletion": "important_changes",
+    "export_ready": "important_changes",
     "expense_approval": "finance",
     "transfer_confirmation": "finance",
 }
@@ -77,7 +79,15 @@ def suppressed(email_key, group, event_id=None, organizer_id=None, optional=True
 
 def notice_path(notice, user):
     event, key, kind = notice.event, notice.subject_id, notice.kind
-    if event.lifecycle == "deleting":
+    if kind == "export_ready":
+        from data_rights.models import ExportJob
+
+        if ExportJob.objects.filter(
+            pk=key, requester=user, state="ready", expires_at__gt=timezone.now()
+        ).exists():
+            return "account/privacy"
+        return None
+    if event is None or event.lifecycle == "deleting":
         return None
     home = f"events/{event.pk}"
     try:

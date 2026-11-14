@@ -23,8 +23,10 @@ def main():
     database = "restore_s06_" + suffix
     directory = "/tmp/" + database
     # Database and files are captured while application writers are stopped.
-    compose(True, "stop", "gateway", "scheduler", "backend", "worker", "realtime", "media", "notifications")
+    compose(True, "stop", "gateway", "scheduler", "backend", "worker", "realtime", "media", "notifications", "data_rights")
     try:
+        compose(True, "run", "--rm", "--no-deps", "backend", "uv", "run", "--no-sync",
+                "python", "manage.py", "smoke_erasure", "prepare")
         with tempfile.TemporaryFile() as snapshot:
             transfer(["exec", "-T", "db", "pg_dump", "-U", "local", "-Fc", "treffuno"], stdout=snapshot)
             compose(True, "exec", "-T", "db", "createdb", "-U", "local", database)
@@ -43,12 +45,17 @@ def main():
                     'mkdir "$PRIVATE_STORAGE_ROOT" '
                     '&& tar -C /media/private -cf /tmp/media.tar quarantine ready derivatives '
                     '&& tar -C "$PRIVATE_STORAGE_ROOT" -xf /tmp/media.tar '
+                    '&& uv run --no-sync python manage.py smoke_erasure restore '
                     '&& uv run --no-sync python manage.py smoke_media --persistence',
                 )
             finally:
                 compose(True, "exec", "-T", "db", "dropdb", "-U", "local", database)
     finally:
-        compose(True, "up", "-d", "--wait")
+        try:
+            compose(True, "run", "--rm", "--no-deps", "backend", "uv", "run", "--no-sync",
+                    "python", "manage.py", "smoke_erasure", "clean")
+        finally:
+            compose(True, "up", "-d", "--wait")
 
 
 if __name__ == "__main__":

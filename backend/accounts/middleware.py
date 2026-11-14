@@ -51,6 +51,13 @@ class SessionLifetimeMiddleware:
             ):
                 logout(request)
             else:
+                from data_rights.deletion import PENDING, available, limited_route
+
+                if request.user.state == PENDING:
+                    if not available(request.user):
+                        logout(request)
+                    elif not limited_route(request):
+                        return JsonResponse(error_body(request, "DELETION_PENDING"), status=403)
                 request.login_session = item
                 if item.last_seen_at < now - timedelta(minutes=1):
                     LoginSession.objects.filter(pk=item.pk).update(last_seen_at=now)

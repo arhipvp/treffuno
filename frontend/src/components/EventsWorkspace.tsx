@@ -13,6 +13,7 @@ import Preparation, { MyPreparation } from "./Preparation";
 import { useResource, type Resource } from "@/lib/use-resource";
 import FinanceWorkspace from "./FinanceWorkspace";
 import Album, { IdentityMedia, Picture } from "./Materials";
+import { ExportActions } from "./DataRights";
 import { EventNotifications, GuestNotifications } from "./Notifications";
 import { materialsCopy } from "@/lib/materials-copy";
 import { financeCopy } from "@/lib/finance-copy";
@@ -217,6 +218,7 @@ function AuthorizedEvent({ctx,id,section}:{ctx:Context;id:string;section:string}
         {e.description&&<p className="preserve-lines">{e.description}</p>}<p>{t.occupied}: {e.occupied_seats}{e.capacity?" / "+e.capacity:""}</p>
         {(allowed("event.info.write")||allowed("event.schedule.write"))&&["draft","planning","completed"].includes(e.lifecycle??"")&&<Link className="button secondary" href={href("events/"+id+"/edit")}>{t.edit}</Link>}
       </div>
+      {allowed("event.export")&&<ExportActions scope="event" eventId={id} locale={ctx.locale}/>}
       <EventNotifications locale={ctx.locale} eventId={e.id}
         calendarEnabled={e.calendar_enabled===true}
         calendarReady={!!e.starts_at&&e.my_membership.rsvp==="yes"&&["planning","completed","archived"].includes(e.lifecycle??"")}/>

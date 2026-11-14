@@ -236,6 +236,11 @@ class LoginView(BaseView):
             if locked.password != user.password or not locked.is_active:
                 raise DomainError("AUTH_INVALID", 401)
             user = locked
+            if user.state != "active":
+                from data_rights.deletion import PENDING, available
+
+                if user.state != PENDING or not available(user):
+                    raise DomainError("AUTH_INVALID", 401)
             old_key = request.session.session_key
             login(request, user, backend="accounts.auth.EmailBackend")
             request.session.cycle_key()
@@ -277,7 +282,7 @@ class ResetRequestView(BaseView):
         with transaction.atomic():
             user = (
                 Account.objects.select_for_update()
-                .filter(email_key=blind(value["email"]), is_active=True)
+                .filter(email_key=blind(value["email"]), is_active=True, state="active")
                 .first()
             )
             if user:

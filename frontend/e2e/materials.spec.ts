@@ -132,6 +132,16 @@ for (const locale of ["de", "en"] as const) test("media journey " + locale, asyn
     expect((await other.request.get(receiptUrl)).status()).toBe(200);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath("album-" + locale + ".png"), fullPage:true});
+    await album.getByRole("button", {
+      name:locale==="de"?"Daten exportieren · ZIP":"Export data · ZIP",exact:true,
+    }).press("Enter");
+    await page.getByRole("link",{name:locale==="de"?"Exportverlauf":"Export history",exact:true}).click();
+    const start=page.getByRole("button",{name:locale==="de"?"Herunterladen":"Download",exact:true});
+    await expect(start).toBeVisible({timeout:40_000});
+    const download=page.waitForEvent("download");
+    await start.press("Enter");
+    expect((await download).suggestedFilename()).toBe("treffuno-photos.zip");
+
   } finally {
     await other.close();
   }

@@ -102,7 +102,7 @@ def read_context(item, user, avatar_event=None):
         events.authorize(event, user)
         events.authorize(event, user, "members.view")
         if not event.memberships.filter(
-            account_id=item.uploader_id, account__is_active=True, state="accepted"
+            account_id=item.uploader_id, account__is_active=True, account__state="active", state="accepted"
         ).exists():
             unavailable()
         return

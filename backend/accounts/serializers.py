@@ -97,6 +97,7 @@ class AccountSerializer(serializers.Serializer):
     timezone = serializers.CharField()
     discoverable = serializers.BooleanField()
     state = serializers.CharField()
+    is_staff = serializers.BooleanField(read_only=True)
 
     def get_email_verified(self, obj) -> bool:
         return obj.email_verified_at is not None

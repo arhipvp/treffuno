@@ -60,7 +60,11 @@ def visible_names(event, user):
 
 
 def display(member):
-    return member.account.display_name if member and member.account_id else ""
+    return (
+        member.account.display_name
+        if member and member.account_id and member.account.state == "active"
+        else ""
+    )
 
 
 def active_assignment(task):

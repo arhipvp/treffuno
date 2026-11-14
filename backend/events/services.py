@@ -161,10 +161,13 @@ def authorize(event, user, permission="event.view", own=False, closed=False):
 
 
 def active_user(request):
+    from data_rights.deletion import PENDING, available, limited_route
+
     user = require_user(request, verified=True)
-    user = Account.objects.select_for_update().get(pk=user.pk)
+    user = Account.objects.select_for_update().filter(pk=user.pk).first()
     if (
-        not user.is_active
+        not user
+        or not user.is_active
         or not user.email_verified_at
         or not hmac.compare_digest(request.session.get("_auth_user_hash", ""), user.get_session_auth_hash())
         or not LoginSession.objects.filter(
@@ -176,6 +179,10 @@ def active_user(request):
         ).exists()
     ):
         raise DomainError("AUTHENTICATION_REQUIRED", 401)
+    if user.state != "active" and (
+        user.state != PENDING or not limited_route(request) or not available(user)
+    ):
+        raise DomainError("DELETION_PENDING", 403)
     return user
 
 
@@ -204,6 +211,13 @@ def mutation(
             raise DomainError("NOT_FOUND", 404)
         user = active_user(request)
         if event:
+            if event.owner.state == "deletion_pending" and operation.split(":", 1)[0] not in {
+                "createExport",
+                "createOwnershipOffer",
+                "revokeOwnershipOffer",
+                "acceptOwnership",
+            }:
+                raise DomainError("EVENT_READ_ONLY", 409)
             from discussions.services import accepted
 
             prior_members = accepted(event) if touch_event else {}
@@ -294,12 +308,13 @@ def occupied(event, exclude=None):
 
 def member_data(member):
     entry = WaitlistEntry.objects.filter(member=member).first()
+    identity = member.account if member.account_id and member.account.state == "active" else None
     return {
         "id": member.pk,
         "etag": tag(member),
         "revision": member.revision,
-        "account_id": member.account_id,
-        "display_name": member.account.display_name if member.account_id else member.guest_label,
+        "account_id": identity.pk if identity else None,
+        "display_name": identity.display_name if identity else member.guest_label,
         "role": role(member.event, member),
         "state": member.state,
         "rsvp": member.rsvp,
@@ -333,7 +348,7 @@ def preview(event, personal=False):
     return {
         "title": event.title,
         "description": event.description,
-        "organizer_name": event.owner.display_name,
+        "organizer_name": event.owner.display_name if event.owner.state == "active" else "",
         "timezone": event.timezone,
         "starts_at": event.starts_at,
         "ends_at": event.ends_at,
@@ -354,7 +369,7 @@ def invitation_data(invite, claimable=False):
         "event_id": invite.event_id,
         "membership_id": invite.member_id,
         "target_name": invite.member.account.display_name
-        if invite.member.account_id
+        if invite.member.account_id and invite.member.account.state == "active"
         else invite.member.guest_label,
         "can_rotate": invite.member.account_id is None
         and invite.state == "active"
@@ -374,6 +389,8 @@ def editable(event):
 
 
 def inviting(event, management=False):
+    if event.owner.state == "deletion_pending":
+        raise DomainError("EVENT_READ_ONLY", 409)
     if event.lifecycle != "planning" and not (management and event.lifecycle == "draft"):
         raise DomainError("EVENT_READ_ONLY", 409)
 
@@ -446,7 +463,7 @@ def maintain_places(event):
             save(inv)
         audit(event, None, "seat.expired", member.pk)
         save(event)
-    if event.lifecycle != "planning" or not event.waitlist_enabled:
+    if event.lifecycle != "planning" or not event.waitlist_enabled or event.owner.state == "deletion_pending":
         return
     for entry in (
         WaitlistEntry.objects.filter(member__event=event, member__state="waitlisted", paused=False)

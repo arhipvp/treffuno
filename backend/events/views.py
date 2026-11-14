@@ -410,7 +410,8 @@ def event_action(op, request, user, event, value, kwargs):
         return d.respond(d.event_data(event, user), event)
     if op in {"createOwnershipOffer", "revokeOwnershipOffer"}:
         d.match(request, event)
-        d.editable(event)
+        if user.state != "deletion_pending" or event.lifecycle == "deleting":
+            d.editable(event)
         if op == "createOwnershipOffer":
             from accounts.services import check_fail_limit, failed_login
 
@@ -421,7 +422,12 @@ def event_action(op, request, user, event, value, kwargs):
             # Password is checked for this action even if another fresh-auth stamp exists.
             candidate = (
                 Membership.objects.filter(
-                    event=event, pk=value["candidate_member_id"], state="accepted", account__isnull=False
+                    event=event,
+                    pk=value["candidate_member_id"],
+                    state="accepted",
+                    account__state="active",
+                    account__is_active=True,
+                    account__email_verified_at__isnull=False,
                 )
                 .exclude(account=user)
                 .first()
@@ -444,7 +450,13 @@ def event_action(op, request, user, event, value, kwargs):
         return Response({"ok": True})
     if op == "acceptOwnership":
         d.match(request, event)
-        d.editable(event)
+        if event.owner.state == "deletion_pending":
+            from data_rights.deletion import available
+
+            if not available(event.owner) or event.lifecycle == "deleting":
+                raise DomainError("OWNERSHIP_UNAVAILABLE", 410)
+        else:
+            d.editable(event)
         offer = (
             OwnershipOffer.objects.select_for_update()
             .filter(

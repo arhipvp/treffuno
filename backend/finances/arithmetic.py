@@ -39,6 +39,8 @@ def compute(shares, transfers):
     balances = defaultdict(int)
     unsettled = defaultdict(lambda: {"pending_share_cents": 0, "disputed_share_cents": 0})
     for payer, member, cents, state, payer_state in shares:
+        if "withdrawn" in (state, payer_state):
+            continue
         if state == "approved" and payer_state == "approved":
             balances[payer] += cents
             balances[member] -= cents

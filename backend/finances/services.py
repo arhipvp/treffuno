@@ -229,7 +229,13 @@ def transfer_action(transfer, user, member, operation, values):
     elif operation == "cancelTransfer" and sender and transfer.state in {"draft", "pending"}:
         access.lock_members(event, parties)
         transfer.state = "cancelled"
-    elif operation == "requestTransferCorrection" and (sender or receiver) and transfer.state == "confirmed":
+    elif (
+        operation == "requestTransferCorrection"
+        and (sender or receiver)
+        and transfer.state == "confirmed"
+        and transfer.sender.account_id
+        and transfer.receiver.account_id
+    ):
         if transfer.corrections.filter(state="pending").exists():
             raise DomainError("CORRECTION_ALREADY_PENDING", 409)
         access.lock_members(event, parties)
