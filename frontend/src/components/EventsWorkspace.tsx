@@ -13,6 +13,7 @@ import Preparation, { MyPreparation } from "./Preparation";
 import { useResource, type Resource } from "@/lib/use-resource";
 import FinanceWorkspace from "./FinanceWorkspace";
 import Album, { IdentityMedia, Picture } from "./Materials";
+import { EventNotifications, GuestNotifications } from "./Notifications";
 import { materialsCopy } from "@/lib/materials-copy";
 import { financeCopy } from "@/lib/finance-copy";
 import { preparationCopy } from "@/lib/preparation-copy";
@@ -216,6 +217,9 @@ function AuthorizedEvent({ctx,id,section}:{ctx:Context;id:string;section:string}
         {e.description&&<p className="preserve-lines">{e.description}</p>}<p>{t.occupied}: {e.occupied_seats}{e.capacity?" / "+e.capacity:""}</p>
         {(allowed("event.info.write")||allowed("event.schedule.write"))&&["draft","planning","completed"].includes(e.lifecycle??"")&&<Link className="button secondary" href={href("events/"+id+"/edit")}>{t.edit}</Link>}
       </div>
+      <EventNotifications locale={ctx.locale} eventId={e.id}
+        calendarEnabled={e.calendar_enabled===true}
+        calendarReady={!!e.starts_at&&e.my_membership.rsvp==="yes"&&["planning","completed","archived"].includes(e.lifecycle??"")}/>
       {e.lifecycle==="planning"&&<div className="panel"><RsvpForm ctx={ctx} member={e.my_membership} limits={e} path={"/events/"+id+"/participation"} after={()=>r.reload()}/></div>}
       {e.ownership_candidate&&<OwnershipCard ctx={ctx} event={e} reload={r.reload}/>}
       <div className="panel action-panel"><div className="action-row">
@@ -259,7 +263,9 @@ function PublicInvitation({ctx,path,account,token}:{ctx:Context;path:string;acco
   const {t,href}=ctx,[kind,id]=path.split("/"),guest=kind==="i",ops=useOperations(t),[sent,setSent]=useState<Schema["GuestResponseDTO"]|null>(null);
   const headers={ [guest?"X-Invitation-Token":"X-Share-Token"]:token },base=(guest?"/guest-invitations/":"/shared-invitations/")+id;
   const r=useResource<Preview>(token?base+"/preview":null,{method:"POST",body:{},headers});
-  if(sent)return <section className="form-page"><Heading title={t.responseSaved} intro={stateName(t,sent.state)}/><div className="panel"><p>{t.accountHint}</p><div className="action-row"><Link className="button primary" href={href(account?"events":"auth/register")}>{account?t.inbox:t.register}</Link><Link className="text-link" href={href("auth/login")}>{t.signIn}</Link></div></div></section>;
+  if(sent)return <section className="form-page"><Heading title={t.responseSaved} intro={stateName(t,sent.state)}/><div className="panel"><p>{t.accountHint}</p><div className="action-row"><Link className="button primary" href={href(account?"events":"auth/register")}>{account?t.inbox:t.register}</Link><Link className="text-link" href={href("auth/login")}>{t.signIn}</Link></div></div>
+    {["accepted","waitlisted","offered"].includes(sent.state)&&<GuestNotifications locale={ctx.locale} base={base} receipt={sent.guest_receipt} accepted={sent.state==="accepted"}/>}
+  </section>;
   if(!token)return <section className="form-page"><Heading title={t.invalidLink}/></section>;
   return <section className="form-page"><ResourceError resource={r} t={t}/>{r.data&&<><Heading title={r.data.title} intro={t.invitedBy+" "+r.data.organizer_name}/><div className="panel"><PreviewDetails ctx={ctx} preview={r.data}/>{ops.notice}
     {guest?<form onSubmit={e=>submit(e,fd=>void ops.perform(async()=>{const result=await ops.write<Schema["GuestResponseDTO"]>(base+"/respond",{body:{response:str(fd,"response"),display_name:str(fd,"display_name"),accompanying_adults:num(fd,"adults"),accompanying_children:num(fd,"children")},headers});setSent(result.data);clearToken(token);}))}>
@@ -286,7 +292,7 @@ function SettingsForm({ctx,initial,etag,eventId,after}:{ctx:Context;initial:Sett
   async function save(fd:FormData,version=base.etag) {
     const values:Record<string,unknown>={capacity:str(fd,"capacity")===""?null:num(fd,"capacity"),
       allow_companions:fd.has("allow_companions"),max_companions:fd.has("allow_companions")?num(fd,"max_companions"):0,
-      waitlist_enabled:fd.has("waitlist_enabled"),join_policy:str(fd,"join_policy"),invitation_preview_exact_location:fd.has("exact_location"),task_assignment_default:str(fd,"task_assignment_default"),share_policy:str(fd,"share_policy")};
+      waitlist_enabled:fd.has("waitlist_enabled"),join_policy:str(fd,"join_policy"),invitation_preview_exact_location:fd.has("exact_location"),calendar_enabled:fd.has("calendar_enabled"),task_assignment_default:str(fd,"task_assignment_default"),share_policy:str(fd,"share_policy")};
     const modules={...base.initial.modules};for(const name of ["tasks","polls","bring","discussions","finances","album"])modules[name]=fd.has("module_"+name);
     const body=Object.fromEntries(Object.entries(values).filter(([key,value])=>value!==base.initial[key as keyof Settings]));
     if(JSON.stringify(modules)!==JSON.stringify(base.initial.modules))body.modules=modules;
@@ -303,6 +309,7 @@ function SettingsForm({ctx,initial,etag,eventId,after}:{ctx:Context;initial:Sett
     <label className="check"><input type="checkbox" name="waitlist_enabled" defaultChecked={base.initial.waitlist_enabled}/>{t.waitlist}</label>
     <div className="field"><label htmlFor="join_policy">{t.joinPolicy}</label><select id="join_policy" name="join_policy" defaultValue={base.initial.join_policy}><option value="auto">{t.auto}</option><option value="request">{t.request}</option></select></div>
     <label className="check"><input type="checkbox" name="exact_location" defaultChecked={base.initial.invitation_preview_exact_location}/>{t.previewExact}</label>
+    <label className="check"><input type="checkbox" name="calendar_enabled" defaultChecked={base.initial.calendar_enabled}/>{ctx.locale==="de"?"Kalender für diese Veranstaltung aktivieren":"Enable calendar for this event"}</label>
     <fieldset><legend>{discussionCopy(ctx.locale).chat}</legend><label className="check"><input type="checkbox" name="module_discussions" defaultChecked={Boolean(base.initial.modules.discussions)}/>{discussionCopy(ctx.locale).chat}</label></fieldset><fieldset><legend>{p.preparation}</legend>{(["tasks","polls","bring"] as const).map(name=><label className="check" key={name}><input type="checkbox" name={"module_"+name} defaultChecked={Boolean(base.initial.modules[name])}/>{p[name]}</label>)}<div className="field"><label htmlFor="task_assignment_default">{p.assignment}</label><select id="task_assignment_default" name="task_assignment_default" defaultValue={base.initial.task_assignment_default}><option value="accept">{p.accept}</option><option value="direct">{p.direct}</option></select></div></fieldset>
     <label className="check"><input type="checkbox" name="module_album" defaultChecked={Boolean(base.initial.modules.album)}/>{materialsCopy(ctx.locale).album}</label>
     <fieldset><legend>{finance.costs}</legend>

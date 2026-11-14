@@ -861,6 +861,7 @@ class GuestClaimView(BaseView):
                 or (guest.account_id and guest.account_id != user.pk)
             ):
                 raise DomainError("INVITE_UNAVAILABLE", 410)
+            guest_member_id = guest.pk
             canonical = guest
             if existing and existing.pk != guest.pk:
                 canonical = existing
@@ -904,6 +905,9 @@ class GuestClaimView(BaseView):
             for browser in GuestBrowser.objects.filter(grants=token):
                 browser.grants.remove(token)
             d.maintain_places(event)
+            from notifications.calendar import revoke_guest
+
+            revoke_guest(guest_member_id)
             d.audit(event, user, "guest.claimed", canonical.pk)
             return d.respond(d.member_data(canonical), canonical)
 

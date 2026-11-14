@@ -77,6 +77,10 @@ services:
     mem_limit: 768m
     tmpfs: [/tmp:size=128m]
     depends_on: {backend: {condition: service_healthy}}
+  notifications:
+    <<: *backend
+    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --concurrency, "1", -Q, notifications]
+    depends_on: {backend: {condition: service_healthy}}
   scanner:
     image: clamav/clamav:1.4@sha256:cbc30de94b6e9b33ac14136ff45306cee02a1f9ae522394a3cc5b9215d1affe9
     entrypoint:

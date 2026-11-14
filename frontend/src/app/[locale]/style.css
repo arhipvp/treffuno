@@ -43,3 +43,8 @@
 .media-photo{display:block;width:100%;border:0;padding:0;background:var(--pale);border-radius:12px;overflow:hidden}
 .media-photo img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 .media-viewer img{display:block;max-width:100%;max-height:70vh;object-fit:contain;margin-bottom:12px}
+.workspace-nav{flex-wrap:wrap}
+.notification-category{border:1px solid var(--line);border-radius:10px;margin:0 0 16px;padding:10px 16px}
+.notification-category .check{margin:8px 0}
+.notification-panel{margin-top:16px}
+.notification-panel form + .button{margin-top:12px}

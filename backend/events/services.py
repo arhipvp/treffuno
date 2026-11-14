@@ -72,11 +72,13 @@ def save(obj):
 
 
 def audit(event, actor, action, reference=None):
+    from notifications.feed import event_change
     from realtime.events import record_event
 
     EventAudit.objects.create(event=event, actor=actor, action=action, reference=reference)
     record_event(event, action, reference)
     EventOutbox.objects.create(event=event, kind=action)
+    event_change(event, actor, action, reference)
 
     def notify():
         from .tasks import maintain_events

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import App from "@/components/App";
 import { copy, type Locale } from "@/lib/i18n";
-const paths=["","auth/register","auth/login","auth/verify","auth/forgot","auth/reset","account","account/sessions","events","help","example"];
+const paths=["","auth/register","auth/login","auth/verify","auth/forgot","auth/reset","account","account/sessions","events","help","example","notifications","notifications/verify","notifications/unsubscribe","account/notifications"];
 export async function generateMetadata({params}:{params:Promise<{locale:string;path?:string[]}>}) {
   const {locale,path=[]}=await params;
   const t=copy[(locale==="en"?"en":"de")];
