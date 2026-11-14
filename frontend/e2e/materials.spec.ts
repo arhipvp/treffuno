@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { request as rawRequest } from "node:http";
 import { test } from "./fixtures";
 import { person, write } from "./actors";
 import { discussionCopy } from "../src/lib/discussion-copy";
@@ -9,6 +10,39 @@ const heic = Buffer.from(
   "AAAAHGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZgAAAchtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAADRpbG9jAAAAAERAAAIAAQAAAAAB7AABAAAAAAAAABwAAgAAAAACCAABAAAAAAAAAEgAAAA4aWluZgAAAAAAAgAAABVpbmZlAgAAAAABAABodmMxAAAAABVpbmZlAgAAAQACAABFeGlmAAAAAA5waXRtAAAAAAABAAABB2lwcnAAAADmaXBjbwAAAHZodmNDAQNwAAAAkAAAAAAAHvAA/P34+AAADwNgAAEAGEABDAH//wNwAAADAJAAAAMAAAMAHroCQGEAAQAqQgEBA3AAAAMAkAAAAwAAAwAeoCCBBZbq5Ka5uAhoMCAAAAMDIAAAAwAhYgABAAZEAcFzwIkAAAATY29scm5jbHgAAQANAAaAAAAAFGlzcGUAAAAAAAAAQAAAAEAAAAAoY2xhcAAAAEAAAAABAAAAMAAAAAEAAAAAAAAAAv////AAAAACAAAAEHBpeGkAAAAAAwgICAAAAAlpcm90AwAAABlpcG1hAAAAAAAAAAEAAQaBAgMFhIYAAAAaaXJlZgAAAAAAAAAOY2RzYwACAAEAAQAAAGxtZGF0AAAAGCgBrxOA+BDhp//8TSj/yXV/0UXvzopDPgAAAAZFeGlmAABNTQAqAAAACAACARIAAwAAAAEABgAAATsAAgAAABcAAAAmAAAAAFN5bnRoZXRpYyBwaG90b2dyYXBoZXIAAA==",
   "base64",
 );
+
+test("binary uploads require a positive Content-Length through the gateway", async ({context, request}, info) => {
+  const origin = process.env.BASE_URL ?? "http://localhost:18090";
+  const suffix = Date.now().toString(36) + info.project.name[0] + "len";
+  const account = await person(context, request, "en", suffix, "Upload headers");
+  const reserved = await write(context.request, "/me/avatar/uploads", {
+    context_type: "account_avatar", context_id: account.id, binding_kind: "account_avatar",
+    display_name: "sample.heic", mime: "image/heic", byte_size: 1,
+  });
+  const path = "/api/v1/attachments/" + reserved.body.id;
+  const csrf = await context.request.get("/api/v1/auth/csrf");
+  const headers = {
+    Cookie: (await context.cookies()).map(cookie => cookie.name + "=" + cookie.value).join("; "),
+    Origin: origin, "X-CSRFToken": (await csrf.json()).csrf_token,
+    "Content-Type": "application/octet-stream", "X-Content-SHA256": "0".repeat(64),
+    "If-Match": reserved.etag, "Idempotency-Key": crypto.randomUUID(),
+  };
+  for (const framing of [
+    {"Content-Length": "0"},
+    {"Transfer-Encoding": "chunked"},
+  ]) {
+    const status = await new Promise<number | undefined>((resolve, reject) => {
+      const socket = rawRequest(origin + path + "/content", {method:"PUT", headers:{...headers, ...framing}}, res => {
+        res.resume();
+        res.on("end", () => resolve(res.statusCode));
+      });
+      socket.on("error", reject);
+      socket.end();
+    });
+    expect(status).toBe(422);
+  }
+  expect((await (await context.request.get(path)).json()).state).toBe("reserved");
+});
 
 for (const locale of ["de", "en"] as const) test("media journey " + locale, async ({page, context, browser, request}, info) => {
   test.setTimeout(240_000);

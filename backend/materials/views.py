@@ -90,18 +90,23 @@ class AvatarReserve(CapabilityView):
         return reserve_upload(request, None)
 
 
+def upload_headers(request):
+    raw = request.headers.get("Content-Length", "")
+    digest = request.headers.get("X-Content-SHA256", "")
+    if not re.fullmatch(r"[0-9]{1,8}", raw) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise DomainError("INVALID_UPLOAD_HEADERS", 422)
+    length = int(raw)
+    if not 1 <= length <= 20 * storage.MIB:
+        raise DomainError("UPLOAD_TOO_LARGE", 422)
+    return length, digest
+
+
 class BinaryUploadParser(BaseParser):
     media_type = "application/octet-stream"
 
     def parse(self, stream, media_type=None, parser_context=None):
         request = parser_context["request"]
-        raw = request.headers.get("Content-Length", "")
-        digest = request.headers.get("X-Content-SHA256", "")
-        if not re.fullmatch(r"[0-9]{1,8}", raw) or not re.fullmatch(r"[0-9a-f]{64}", digest):
-            raise DomainError("INVALID_UPLOAD_HEADERS", 422)
-        length = int(raw)
-        if not 1 <= length <= 20 * storage.MIB:
-            raise DomainError("UPLOAD_TOO_LARGE", 422)
+        length, digest = upload_headers(request)
         # Spool is owned by Django's ASGI request. Compute the actual digest even
         # for replay, without copying the request into memory.
         temporary = TemporaryFile()
@@ -131,6 +136,7 @@ class Content(CapabilityView):
         if request.user.pk != item.uploader_id:
             access.unavailable()
         access.can_read(item, request.user)
+        upload_headers(request)
 
         def guard(user, event):
             current = item_for(attachment_id, lock=True)
