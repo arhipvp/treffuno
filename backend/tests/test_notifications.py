@@ -13,6 +13,7 @@ from test_events import event as event
 from test_finances import ok, paid, respond, transfer, update
 
 from accounts.crypto import blind, token_value
+from events.models import Invitation, InvitationToken
 from notifications import policy, tasks
 from notifications.models import CalendarRecipient, Delivery, GuestSubscription, MailToken, Notice
 
@@ -210,6 +211,53 @@ def test_guest_confirmation_is_purpose_bound_and_claim_disables_delivery(
     assert client.get("/api/v1" + path + "/calendar.ics", HTTP_X_GUEST_RECEIPT=rcpt).status_code == 410
     send_all()
     assert not any(message.attachments for message in django_mail.outbox)
+
+
+@pytest.mark.parametrize("change", ["revoked", "expired", "replaced"])
+def test_guest_confirmation_checks_originating_receipt(logged, event, another, change):
+    invited = invite(logged, event)
+    invitation = Invitation.objects.get(pk=invited["invitation"]["id"])
+    addr = "/guest-invitations/" + str(invitation.pk)
+    _, client = another()
+    client.logout()
+    response = call(
+        client, addr + "/respond", {"response": "yes"}, HTTP_X_INVITATION_TOKEN=invited["link"]["token"]
+    )
+    receipt = response.json()["guest_receipt"]
+    body = {
+        "email": "pilot-guest@example.invalid",
+        "calendar": True,
+        "important_changes": True,
+        "requested_by_recipient": True,
+    }
+    assert call(client, addr + "/subscription", body, HTTP_X_GUEST_RECEIPT=receipt).status_code == 202
+    previous = MailToken.objects.get(purpose="guest_verify")
+    if change == "revoked":
+        assert (
+            call(
+                logged,
+                base(event) + f"/invitations/{invitation.pk}",
+                {"reason": "Revoked"},
+                method="delete",
+                obj=invitation,
+            ).status_code
+            == 200
+        )
+    elif change == "expired":
+        InvitationToken.objects.filter(pk=previous.delivery.guest_receipt_id).update(
+            expires_at=timezone.now()
+        )
+    else:
+        assert call(client, addr + "/subscription", body, HTTP_X_GUEST_RECEIPT=receipt).status_code == 202
+
+    assert call(client, "/guest-notifications/verify", {"token": token_value(previous)}).status_code == 410
+    send_all()
+    previous.delivery.refresh_from_db()
+    assert previous.delivery.state == "suppressed"
+    assert len(django_mail.outbox) == (1 if change == "replaced" else 0)
+    if change == "replaced":
+        current = MailToken.objects.get(purpose="guest_verify", used_at__isnull=True)
+        assert call(client, "/guest-notifications/verify", {"token": token_value(current)}).status_code == 200
 
 
 def test_unsubscribe_after_enqueue_and_bounce(logged, event, another):

@@ -98,6 +98,7 @@ class Delivery(models.Model):
     event_id = models.UUIDField(null=True, db_index=True)
     account = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.CASCADE)
     guest = models.ForeignKey(GuestSubscription, null=True, on_delete=models.CASCADE)
+    guest_receipt = models.ForeignKey("events.InvitationToken", null=True, on_delete=models.SET_NULL)
     notice = models.ForeignKey(Notice, null=True, on_delete=models.CASCADE)
     calendar = models.ForeignKey(CalendarRecipient, null=True, on_delete=models.CASCADE)
     organizer_id = models.UUIDField(null=True)

@@ -5,7 +5,7 @@ from django.utils import timezone
 from accounts.http import DomainError
 from discussions import services as chat
 from events import services as events
-from events.models import Invitation, Membership
+from events.models import Invitation, InvitationToken, Membership
 from finances import access as finance
 from finances.models import ExpenseShare, TransferCorrection
 from preparation import core as prep
@@ -174,6 +174,31 @@ def notice_path(notice, user):
 
 def account_ready(account):
     return account.is_active and account.state == "active" and account.email_verified_at is not None
+
+
+def guest_receipts():
+    return InvitationToken.objects.filter(
+        purpose="guest_receipt",
+        expires_at__gt=timezone.now(),
+        used_at__isnull=True,
+        invitation__state="responded",
+        invitation__member__account=None,
+        invitation__member__state__in=["accepted", "waitlisted", "offered"],
+    ).exclude(invitation__event__lifecycle="deleting")
+
+
+def valid_confirmation(delivery, guest, event):
+    return (
+        guest is not None
+        and not guest.verified_at
+        and not guest.revoked_at
+        and event is not None
+        and event.lifecycle == "planning"
+        and delivery.guest_receipt_id is not None
+        and guest_receipts()
+        .filter(pk=delivery.guest_receipt_id, invitation__event=event, invitation__member_id=guest.member_id)
+        .exists()
+    )
 
 
 def apply_suppression(email_key, scope, target_id, reason):

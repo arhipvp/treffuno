@@ -141,15 +141,7 @@ def render(row):
     category = "calendar" if row.kind.startswith("calendar_") else "important_changes"
     if row.kind == "verify":
         if (
-            guest.verified_at
-            or not event
-            or event.lifecycle != "planning"
-            or not Membership.objects.filter(
-                pk=guest.member_id,
-                event=event,
-                account=None,
-                state__in=["accepted", "waitlisted", "offered"],
-            ).exists()
+            not policy.valid_confirmation(row, guest, event)
             or not row.tokens.filter(
                 purpose="guest_verify", email_key=key, used_at__isnull=True, expires_at__gt=timezone.now()
             ).exists()

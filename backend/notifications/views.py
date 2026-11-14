@@ -13,7 +13,7 @@ from accounts.http import DomainError
 from accounts.serializers import AckSerializer
 from accounts.services import limit, request_ip, require_user
 from events import services as events
-from events.models import Event, GuestReplay, InvitationToken, Membership
+from events.models import Event, GuestReplay, Membership
 from events.views import CURSOR, ERRORS, IDEM, MATCH, BaseView, CapabilityView, parse
 from realtime.events import record_self
 
@@ -238,17 +238,11 @@ def receipt(request, invitation_id):
     if len(raw) != 43:
         raise DomainError("INVITE_UNAVAILABLE", 410)
     result = (
-        InvitationToken.objects.filter(
+        policy.guest_receipts()
+        .filter(
             invitation_id=invitation_id,
-            purpose="guest_receipt",
             digest=token_digest(raw),
-            expires_at__gt=timezone.now(),
-            used_at__isnull=True,
-            invitation__state="responded",
-            invitation__member__account=None,
-            invitation__member__state__in=["accepted", "waitlisted", "offered"],
         )
-        .exclude(invitation__event__lifecycle="deleting")
         .select_related("invitation__event", "invitation__member")
         .first()
     )
@@ -324,6 +318,7 @@ class Subscribe(CapabilityView):
             "guest-verify:" + str(uuid.uuid4()),
             "verify",
             guest=row,
+            guest_receipt=token,
             event_id=event.pk,
             email_key=row.email_key,
         )
@@ -366,11 +361,8 @@ class Verify(CapabilityView):
         if (
             token.used_at
             or not sandbox()
-            or not event
-            or event.lifecycle != "planning"
-            or not guest
+            or not policy.valid_confirmation(token.delivery, guest, event)
             or guest.email_key != token.email_key
-            or guest.revoked_at
         ):
             raise DomainError("TOKEN_UNAVAILABLE", 410)
         member = Membership.objects.filter(
