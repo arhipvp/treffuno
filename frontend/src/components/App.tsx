@@ -11,6 +11,7 @@ import { revokeViews, watchRefresh } from "@/lib/live";
 import EventsWorkspace from "./EventsWorkspace";
 import { PersonalFinances } from "./FinanceWorkspace";
 import { IdentityMedia } from "./Materials";
+import Notifications, { MailAction, NotificationLink, NotificationPreferences } from "./Notifications";
 import { financeCopy } from "@/lib/finance-copy";
 
 type Fields=Record<string,string>;
@@ -30,7 +31,7 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
   const [nextCursor,setNextCursor]=useState<string|null>(null);
   const token=useToken(path);
   const url=(p:string)=>"/"+locale+(p?"/"+p:"");
-  const protectedPage=path==="account"||path==="account/sessions"||path.startsWith("account/finances")||path.startsWith("events")||path==="contacts";
+  const protectedPage=path==="account"||path==="account/sessions"||path.startsWith("account/finances")||path.startsWith("events")||path==="contacts"||path==="notifications"||path==="account/notifications";
   useEffect(()=>{
     let alive=true;
     api<Account>("/me").then(r=>{if(alive){setAccount(r.data);setEtag(r.etag);}})
@@ -145,6 +146,10 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
       setSent(true);setMessage(t.resetDone);setAccount(null);clearToken(token);
     })}>{field("password",t.password,{type:"password",auto:"new-password",min:12,max:128})}
       {field("confirmation",t.confirmPassword,{type:"password",auto:"new-password",min:12,max:128})}{notice()}{button(t.reset)}</form>);
+  else if(path==="notifications/verify"||path==="notifications/unsubscribe") content=<MailAction locale={locale} token={token} verify={path==="notifications/verify"}/>;
+  else if(path==="notifications"&&account?.email_verified) content=<Notifications locale={locale}/>;
+  else if(path==="account/notifications"&&account?.email_verified) content=<NotificationPreferences locale={locale}/>;
+  else if((path==="notifications"||path==="account/notifications")&&account) content=panel(t.verifyRequired,t.verifyPending,<Link className="text-link" href={url("account")}>{t.account}</Link>);
   else if(path==="account"&&account) content=<section className="account-page">{heading(t.profileTitle,t.profileIntro)}
     <div className="account-grid"><div className="panel"><form onSubmit={e=>submit(e,async fd=>{
       const r=await api<Account>("/me",{method:"PATCH",etag,key:crypto.randomUUID(),body:{
@@ -221,7 +226,7 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
           await api("/auth/logout",{method:"POST",body:{}});revokeViews();setAccount(null);router.push(url(""));
         })}>{t.logout}</button></>:<Link className="button nav-button" href={url("auth/login")}>{t.login}</Link>}
       </nav></header>
-    {account?.email_verified&&<nav className="workspace-nav" aria-label={locale==="de"?"Persönlicher Bereich":"Personal space"}><Link href={url("events")}>{t.events}</Link><Link href={url("contacts")}>{locale==="de"?"Kontakte":"Contacts"}</Link><Link href={url("account/finances")}>{financeCopy(locale).statements}</Link></nav>}
+    {account?.email_verified&&<nav className="workspace-nav" aria-label={locale==="de"?"Persönlicher Bereich":"Personal space"}><Link href={url("events")}>{t.events}</Link><Link href={url("contacts")}>{locale==="de"?"Kontakte":"Contacts"}</Link><Link href={url("account/finances")}>{financeCopy(locale).statements}</Link><NotificationLink locale={locale}/></nav>}
     {account?.email_verified&&<LiveUpdates accountId={account.id} eventId={path.includes("/invitation/")?undefined:path.match(/^events\/([a-f0-9-]{36})/i)?.[1].toLowerCase()} locale={locale} onLost={()=>{setAccount(null);setSessions([]);}}/>}
     <main id="main">{content}</main><footer><Link className="footer-brand" href={url("")}>treffuno.</Link><p>{t.footer}</p><Link href={url("help")}>{t.help}</Link></footer></>;
 }

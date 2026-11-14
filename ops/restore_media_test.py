@@ -23,7 +23,7 @@ def main():
     database = "restore_s06_" + suffix
     directory = "/tmp/" + database
     # Database and files are captured while application writers are stopped.
-    compose(True, "stop", "gateway", "scheduler", "backend", "worker", "realtime", "media")
+    compose(True, "stop", "gateway", "scheduler", "backend", "worker", "realtime", "media", "notifications")
     try:
         with tempfile.TemporaryFile() as snapshot:
             transfer(["exec", "-T", "db", "pg_dump", "-U", "local", "-Fc", "treffuno"], stdout=snapshot)

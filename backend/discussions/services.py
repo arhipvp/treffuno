@@ -122,6 +122,14 @@ def change(event, user, action, obj, reason=""):
     DiscussionChange.objects.create(event=event, actor=user, action=action, reference=obj.pk, reason=reason)
     EventAudit.objects.create(event=event, actor=user, action=action, reference=obj.pk)
     record_event(event, action, obj.pk)
+    if action in {"message.created", "comment.created"}:
+        from notifications.feed import discussion
+
+        discussion(event, user, obj, action.split(".")[0])
+    elif action in {"message.deleted", "comment.deleted"}:
+        from notifications.feed import discussion_deleted
+
+        discussion_deleted(event, obj, action.split(".")[0])
 
 
 def unread(item, user):

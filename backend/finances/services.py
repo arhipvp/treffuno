@@ -13,10 +13,13 @@ from .models import ExpenseRevision, ExpenseShare, FinanceState, Transfer, Trans
 
 
 def change(event, user, resource, action, target, members=()):
+    from notifications.feed import financial
+
     state, _ = FinanceState.objects.get_or_create(event=event)
     FinanceState.objects.filter(pk=state.pk).update(revision=F("revision") + 1)
     EventAudit.objects.create(event=event, actor=user, action=f"{resource}.{action}", reference=target.pk)
     record_finance(event, resource, target.pk, members)
+    financial(event, resource, target)
 
 
 def cost_fields(event, user, values):

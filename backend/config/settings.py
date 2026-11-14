@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "discussions",
     "finances",
     "materials",
+    "notifications",
     "realtime",
 ]
 MIDDLEWARE = [
@@ -94,10 +95,14 @@ CELERY_TASK_IGNORE_RESULT = True
 CELERY_TASK_ROUTES = {
     "realtime.tasks.publish_pending": {"queue": "realtime"},
     "materials.tasks.process_media": {"queue": "media"},
+    "notifications.tasks.*": {"queue": "notifications"},
 }
 CELERY_BEAT_SCHEDULE = {
     "realtime-recovery": {"task": "realtime.tasks.publish_pending", "schedule": 5.0},
     "media-recovery": {"task": "materials.tasks.process_media", "schedule": 10.0},
+    "notification-delivery": {"task": "notifications.tasks.deliver", "schedule": 5.0},
+    "notification-schedule": {"task": "notifications.tasks.schedule", "schedule": 60.0},
+    "notification-cleanup": {"task": "notifications.tasks.cleanup", "schedule": 3600.0},
     "event-maintenance": {"task": "events.tasks.maintain_events", "schedule": 60.0},
     "deliver-auth-mail": {"task": "accounts.tasks.deliver_pending", "schedule": 5.0},
     "cleanup-auth": {"task": "accounts.tasks.cleanup_auth", "schedule": 3600.0},
@@ -147,10 +152,10 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Treffuno API",
-    "VERSION": "0.6.0",
+    "VERSION": "0.7.0",
     "DESCRIPTION": (
         "Implemented S01 accounts, S02 event access, S03 preparation, S04 discussions, "
-        "S05 finances and S06 private media. "
+        "S05 finances, S06 private media and S07 notification and calendar operations. "
         "Later stages remain planned."
     ),
     "OAS_VERSION": "3.1.0",

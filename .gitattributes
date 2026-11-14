@@ -7,3 +7,4 @@
 *.yaml text eol=lf
 *.yml text eol=lf
 Dockerfile text eol=lf
+ops/clamd.conf text eol=lf

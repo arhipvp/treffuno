@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Treffuno API
-  version: 0.6.0
+  version: 0.7.0
   description: Implemented S01 accounts, S02 event access, S03 preparation, S04 discussions,
-    S05 finances and S06 private media. Later stages remain planned.
+    S05 finances, S06 private media and S07 notification and calendar operations.
+    Later stages remain planned.
 paths:
   /api/v1/accounts:
     get:
@@ -2507,6 +2508,158 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BringDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/calendar:
+    post:
+      operationId: requestCalendar
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ack'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/events/{event_id}/calendar.ics:
+    get:
+      operationId: getCalendarFile
+      parameters:
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            text/calendar:
+              schema:
+                type: string
           description: ''
         '401':
           content:
@@ -11938,6 +12091,78 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/guest-invitations/{invitation_id}/calendar.ics:
+    get:
+      operationId: downloadGuestCalendar
+      parameters:
+      - in: header
+        name: X-Guest-Receipt
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: invitation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      responses:
+        '200':
+          content:
+            text/calendar:
+              schema:
+                type: string
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/guest-invitations/{invitation_id}/claim:
     post:
       operationId: claimGuestInvitation
@@ -12144,6 +12369,169 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GuestResponseDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/guest-invitations/{invitation_id}/subscription:
+    post:
+      operationId: requestGuestNotifications
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      - in: header
+        name: X-Guest-Receipt
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: invitation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestSubscribeRequest'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ack'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/guest-notifications/verify:
+    post:
+      operationId: verifyGuestNotifications
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ack'
           description: ''
         '401':
           content:
@@ -13447,6 +13835,304 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/me/notification-preferences:
+    get:
+      operationId: getNotificationPreferences
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    patch:
+      operationId: updateNotificationPreferences
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferencesPatchRequest'
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/me/notifications:
+    get:
+      operationId: listNotifications
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoticePage'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/me/notifications/read:
+    post:
+      operationId: markNotificationsRead
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadNoticesRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadResult'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/me/preparation:
     get:
       operationId: getMyPreparation
@@ -13604,6 +14290,79 @@ paths:
       security:
       - cookieAuth: []
       - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ack'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/notifications/unsubscribe:
+    post:
+      operationId: unsubscribeNotifications
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnsubscribeRequest'
+        required: true
       responses:
         '200':
           content:
@@ -14327,6 +15086,32 @@ components:
       required:
       - items
       - next_cursor
+    Category:
+      type: object
+      properties:
+        type_group:
+          $ref: '#/components/schemas/TypeGroupEnum'
+        in_app:
+          type: boolean
+        email:
+          type: boolean
+      required:
+      - email
+      - in_app
+      - type_group
+    CategoryRequest:
+      type: object
+      properties:
+        type_group:
+          $ref: '#/components/schemas/TypeGroupEnum'
+        in_app:
+          type: boolean
+        email:
+          type: boolean
+      required:
+      - email
+      - in_app
+      - type_group
     ChannelCreateRequest:
       type: object
       properties:
@@ -15090,6 +15875,8 @@ components:
             type: string
         finance_scope:
           $ref: '#/components/schemas/FinanceScopeEnum'
+        calendar_enabled:
+          type: boolean
         occupied_seats:
           type: integer
         ownership_candidate:
@@ -15428,6 +16215,29 @@ components:
           maxLength: 80
       required:
       - response
+    GuestSubscribeRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        calendar:
+          type: boolean
+        important_changes:
+          type: boolean
+        requested_by_recipient:
+          type: boolean
+        locale:
+          allOf:
+          - $ref: '#/components/schemas/LocaleEnum'
+          default: de
+      required:
+      - calendar
+      - email
+      - important_changes
+      - requested_by_recipient
     HistoryDTO:
       type: object
       properties:
@@ -15846,6 +16656,66 @@ components:
       description: |-
         * `single` - single
         * `multiple` - multiple
+    MuteRequest:
+      type: object
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        muted:
+          type: boolean
+      required:
+      - event_id
+      - muted
+    NoticeDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        event_id:
+          type: string
+          format: uuid
+        resource_id:
+          type: string
+          format: uuid
+        path:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        read_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - created_at
+      - event_id
+      - id
+      - path
+      - read_at
+      - resource_id
+      - type
+    NoticePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NoticeDTO'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+        unread_count:
+          type: integer
+      required:
+      - items
+      - next_cursor
+      - unread_count
     OwnershipAcceptRequest:
       type: object
       properties:
@@ -16106,6 +16976,15 @@ components:
           maxLength: 40
         closes_fold:
           $ref: '#/components/schemas/DstFoldEnum'
+    PatchedPreferencesPatchRequest:
+      type: object
+      properties:
+        preferences:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryRequest'
+        event:
+          $ref: '#/components/schemas/MuteRequest'
     PatchedProfilePatchRequest:
       type: object
       properties:
@@ -16583,6 +17462,24 @@ components:
           maxLength: 500
       required:
       - label
+    PreferencesDTO:
+      type: object
+      properties:
+        preferences:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+        muted_event_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        etag:
+          type: string
+      required:
+      - etag
+      - muted_event_ids
+      - preferences
     PreparationReasonRequest:
       type: object
       properties:
@@ -16843,6 +17740,18 @@ components:
       - last_message_id
       - revision
       - unread_count
+    ReadNoticesRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 1
+      required:
+      - ids
     ReadRequest:
       type: object
       properties:
@@ -16851,6 +17760,13 @@ components:
           format: uuid
       required:
       - last_message_id
+    ReadResult:
+      type: object
+      properties:
+        unread_count:
+          type: integer
+      required:
+      - unread_count
     ReasonRequest:
       type: object
       properties:
@@ -17524,6 +18440,15 @@ components:
         * `in_progress` - in_progress
         * `done` - done
         * `cancelled` - cancelled
+    TokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]{43}$
+      required:
+      - token
     TransferCorrectionStateEnum:
       enum:
       - pending
@@ -17678,6 +18603,50 @@ components:
         confirm_overpayment:
           type: boolean
           default: false
+    TypeGroupEnum:
+      enum:
+      - invitations
+      - important_changes
+      - tasks
+      - task_reminders
+      - chat
+      - finance
+      - digest
+      - calendar
+      type: string
+      description: |-
+        * `invitations` - invitations
+        * `important_changes` - important_changes
+        * `tasks` - tasks
+        * `task_reminders` - task_reminders
+        * `chat` - chat
+        * `finance` - finance
+        * `digest` - digest
+        * `calendar` - calendar
+    UnsubscribeRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]{43}$
+        scope:
+          $ref: '#/components/schemas/UnsubscribeScopeEnum'
+      required:
+      - scope
+      - token
+    UnsubscribeScopeEnum:
+      enum:
+      - event
+      - organizer
+      - global_invites
+      - global_optional
+      type: string
+      description: |-
+        * `event` - event
+        * `organizer` - organizer
+        * `global_invites` - global_invites
+        * `global_optional` - global_optional
     UploadFinalizeRequest:
       type: object
       properties:

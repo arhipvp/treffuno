@@ -296,6 +296,7 @@ class EventDTO(d.ModelSerializer):
             "my_membership",
             "allowed_actions",
             "finance_scope",
+            "calendar_enabled",
             "occupied_seats",
             "ownership_candidate",
             "capacity",
