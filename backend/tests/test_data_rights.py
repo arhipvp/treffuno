@@ -7,7 +7,7 @@ from django_otp.oath import TOTP
 from rest_framework.test import APIClient
 from test_discussion_races import parallel
 from test_discussions import base, general
-from test_events import PASSWORD, call, configure, join
+from test_events import PASSWORD, call, configure, invite, join
 from test_events import another as another
 from test_events import event as event
 from test_finances import balances, paid
@@ -150,9 +150,16 @@ def test_deletion_restricts_sessions_and_can_transfer_before_grace(logged, user,
         logged, "/events", {"title": "Remaining synthetic event", "timezone": "Europe/Berlin"}
     )
     assert another_event.status_code == 201
+    pending = invite(logged, event)
+    guest = APIClient()
+    response_path = f"/guest-invitations/{pending['invitation']['id']}/respond"
+    guest_headers = {"HTTP_X_INVITATION_TOKEN": pending["link"]["token"]}
     first = call(logged, "/me/deletion", {"scope": "account", "password": PASSWORD})
     assert first.status_code == 202, first.content
     assert logged.get("/api/v1/me").status_code == 401
+    denied = call(guest, response_path, {"response": "yes"}, **guest_headers)
+    assert denied.status_code == 409 and denied.json()["code"] == "EVENT_READ_ONLY"
+    assert candidate_client.get(f"/api/v1/events/{event.pk}").status_code == 200
     assert call(logged, "/auth/login", {"email": user.email, "password": PASSWORD}).status_code == 200
     assert logged.get("/api/v1/events").status_code == 403
     assert logged.get("/api/v1/auth/csrf").status_code == 200
@@ -175,6 +182,7 @@ def test_deletion_restricts_sessions_and_can_transfer_before_grace(logged, user,
         candidate_client, base(event) + "/ownership/accept", {"offer_id": offer.json()["id"]}, obj=event
     )
     assert accepted.status_code == 200, accepted.content
+    assert call(guest, response_path, {"response": "yes"}, **guest_headers).json()["state"] == "accepted"
     assert download(logged, transferred_export).status_code in (403, 410)
     DeletionRequest.objects.update(grace_until=timezone.now())
     tasks.maintain()

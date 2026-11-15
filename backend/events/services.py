@@ -613,7 +613,12 @@ def guest_mutation(request, invitation_id, handler):
     digest = blind("request:" + encode(request.data))
     operation = "respondGuestInvitation:" + str(invitation_id)
     with transaction.atomic():
-        event = Event.objects.select_for_update().get(pk=row["invitation__event_id"])
+        event = Event.objects.select_for_update().filter(pk=row["invitation__event_id"]).first()
+        if not event:
+            raise DomainError("INVITE_UNAVAILABLE", 410)
+        owner = Account.objects.select_for_update().only("state").get(pk=event.owner_id)
+        if owner.state == "deletion_pending":
+            raise DomainError("EVENT_READ_ONLY", 409)
         maintain_places(event)
         token = (
             InvitationToken.objects.select_for_update()
