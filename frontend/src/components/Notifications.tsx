@@ -43,6 +43,7 @@ const labels = {
 };
 
 const types: Record<string, [string, string]> = {
+  export_ready:["Export ist bereit", "Export ready"], owner_deletion:["Veranstaltung wird gelöscht", "Event scheduled for deletion"],
   invitation:["Einladung", "Invitation"], application_decision:["Entscheidung zur Anfrage", "Application decision"],
   seat_offer:["Platz verfügbar", "Place available"], task_assignment:["Neue Aufgabe", "New task"],
   task_due:["Frist nähert sich", "Task deadline approaching"], task_overdue:["Aufgabe überfällig", "Task overdue"],

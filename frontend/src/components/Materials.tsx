@@ -1,5 +1,6 @@
 "use client";
 
+import { ExportActions } from "./DataRights";
 import {useEffect, useId, useRef, useState, type FormEvent} from "react";
 import {api, ApiError} from "@/lib/api";
 import type {components} from "@/lib/api-schema";
@@ -320,6 +321,7 @@ export default function Album({event, locale}: {event: Event; locale: Locale}) {
 
   return <section className="media-album">
     <h2>{t.album}</h2>
+    {data&&event.allowed_actions.includes("event.export")&&<ExportActions scope="photos" eventId={event.id} locale={locale}/>}
     {resource.error ? <p role="alert">{errorMessage(resource.error, locale)}</p> : null}
     {error && <p role="alert">{error}</p>}
     {data && <>

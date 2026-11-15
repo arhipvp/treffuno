@@ -1,4 +1,4 @@
-"""Full S01 to S07-T01 verification. Isolated synthetic data and loopback services."""
+"""Full S01 to S07-T02 verification. Isolated synthetic data and loopback services."""
 import argparse
 import os
 import re
@@ -54,7 +54,7 @@ def main():
         "assert not os.path.exists('/app/tests'); "
         "assert importlib.util.find_spec('preparation'); "
         "assert importlib.util.find_spec('discussions'); assert importlib.util.find_spec('realtime'); "
-        "assert importlib.util.find_spec('finances'); assert importlib.util.find_spec('materials'); assert importlib.util.find_spec('notifications'); "
+        "assert importlib.util.find_spec('finances'); assert importlib.util.find_spec('materials'); assert importlib.util.find_spec('notifications'); assert importlib.util.find_spec('data_rights'); "
         "assert not any(n in {'.env','.local','AGENTS.md'} "
         "for _,ds,fs in os.walk('/app') for n in ds+fs)")
     run("docker", "run", "--rm", "--network", "none", "treffuno-frontend:local", "node", "-e",
@@ -83,7 +83,7 @@ def main():
         run(npm, "ci", "--no-audit", "--no-fund", cwd=ROOT / "frontend")
         run(npm, "run", "test:e2e", cwd=ROOT / "frontend",
             env={**os.environ, "BASE_URL": "http://localhost:18090"})
-        logs = compose(True, "logs", "--no-color", "backend", "frontend", "worker", "scheduler", "realtime", "media", "notifications", capture=True).stdout
+        logs = compose(True, "logs", "--no-color", "backend", "frontend", "worker", "scheduler", "realtime", "media", "notifications", "data_rights", capture=True).stdout
         assert not re.search(
             r"#token=|River!Forest|New!Copper|[\w.+-]+@example\.invalid|S04 private body|Task comment|"
             r"Retained edit|Polling fallback text|Synthetic finance comment|Retained cost input|Concurrent cost edit|"
@@ -123,7 +123,7 @@ def main():
                 "assert Delivery.objects.filter(kind='calendar_cancel',state='sent').exists()")
         backend("python", "manage.py", "smoke_media", "--persistence")
         run(sys.executable, ROOT / "ops/restore_media_test.py")
-    print("S01 to S07-T01 checks passed. Test environment remains on loopback port 18090.", flush=True)
+    print("S01 to S07-T02 checks passed. Test environment remains on loopback port 18090.", flush=True)
 
 
 if __name__ == "__main__":

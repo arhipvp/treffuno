@@ -12,6 +12,7 @@ import EventsWorkspace from "./EventsWorkspace";
 import { PersonalFinances } from "./FinanceWorkspace";
 import { IdentityMedia } from "./Materials";
 import Notifications, { MailAction, NotificationLink, NotificationPreferences } from "./Notifications";
+import { Privacy, Staff, privacyLabel } from "./DataRights";
 import { financeCopy } from "@/lib/finance-copy";
 
 type Fields=Record<string,string>;
@@ -31,7 +32,8 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
   const [nextCursor,setNextCursor]=useState<string|null>(null);
   const token=useToken(path);
   const url=(p:string)=>"/"+locale+(p?"/"+p:"");
-  const protectedPage=path==="account"||path==="account/sessions"||path.startsWith("account/finances")||path.startsWith("events")||path==="contacts"||path==="notifications"||path==="account/notifications";
+  const limited=account?.state==="deletion_pending";
+  const protectedPage=path==="account/privacy"||path==="staff"||path==="account"||path==="account/sessions"||path.startsWith("account/finances")||path.startsWith("events")||path==="contacts"||path==="notifications"||path==="account/notifications";
   useEffect(()=>{
     let alive=true;
     api<Account>("/me").then(r=>{if(alive){setAccount(r.data);setEtag(r.etag);}})
@@ -99,6 +101,10 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
   if(protectedPage&&!loaded) content=<section className="form-page"><p role="status">{t.loading}</p></section>;
   else if(protectedPage&&connectionError&&!account) content=panel(t.network,"",<button className="button" onClick={()=>window.location.reload()}>{t.retry}</button>);
   else if(protectedPage&&!account) content=panel(t.signedOut,t.signedOutIntro,<Link className="button primary" href={url("auth/login")}>{t.login}</Link>);
+  else if(protectedPage&&limited&&path!=="account/privacy") content=panel(privacyLabel(locale),"",<Link className="button secondary" href={url("account/privacy")}>{privacyLabel(locale)}</Link>);
+  else if(path==="account/privacy"&&account?.email_verified) content=<Privacy locale={locale} onDeleted={()=>{revokeViews();setAccount(null);router.push(url("auth/login")+"?return_to="+encodeURIComponent(url("account/privacy")));}}/>;
+  else if(path==="staff"&&account?.is_staff) content=<Staff locale={locale}/>;
+  else if(path==="staff"||path==="account/privacy") content=panel(t.verifyRequired,t.verifyPending,<Link href={url("account")}>{t.account}</Link>);
   else if(path==="auth/register") content=panel(t.registerTitle,t.registerIntro,
     sent?<>{notice()}<h2>{t.checkInbox}</h2><p>{t.privacyNote}</p><Link className="text-link" href={url("auth/login")+query}>{t.backLogin} →</Link></>:
     <form onSubmit={e=>submit(e,async fd=>{
@@ -117,7 +123,7 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
     </form>);
   else if(path==="auth/login") content=panel(t.loginTitle,t.loginIntro,<form onSubmit={e=>submit(e,async fd=>{
     const r=await api<Account>("/auth/login",{method:"POST",body:{email:value(fd,"email"),password:value(fd,"password")}});
-    setAccount(r.data);router.push(destination);
+    setAccount(r.data);router.push(r.data.state==="deletion_pending"?url("account/privacy"):r.data.email_verified?destination:url("account"));
   })}>
     {field("email",t.email,{type:"email",auto:"username",max:254})}
     {field("password",t.password,{type:"password",auto:"current-password",max:128})}
@@ -166,6 +172,8 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
     </form></div>
     <aside className="panel side-panel"><IdentityMedia accountId={account.id} currentId={account.avatar_id} locale={locale}
       editable={account.email_verified} etag={etag} onSaved={()=>void api<Account>("/me").then(result=>{setAccount(result.data);setEtag(result.etag);})}/><h2>{account.display_name}</h2><p>@{account.nickname}</p><p className="private-email">{account.email}</p>
+      {account.email_verified&&<Link className="button secondary" href={url("account/privacy")}>{privacyLabel(locale)}</Link>}
+      {account.is_staff&&<Link className="button secondary" href={url("staff")}>{locale==="de"?"Systemstatus":"System status"}</Link>}
       <Link className="button secondary" href={url("account/sessions")}>{t.sessions} →</Link>
       <button className="button secondary" disabled={pending} onClick={()=>void perform(async()=>{
         await api("/auth/logout",{method:"POST",body:{}});revokeViews();setAccount(null);router.push(url(""));
@@ -222,12 +230,12 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
           if(dirty&&!window.confirm(t.discard)){e.preventDefault();return;}
           if(token&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.button===0){e.preventDefault();router.push(otherPath);}
         }}>{other.toUpperCase()}</Link>
-        {account?<><Link href={url("account")} className="nav-account">{t.account}</Link><button className="nav-logout" disabled={pending} onClick={()=>void perform(async()=>{
+        {account?<><Link href={url(limited?"account/privacy":"account")} className="nav-account">{t.account}</Link><button className="nav-logout" disabled={pending} onClick={()=>void perform(async()=>{
           await api("/auth/logout",{method:"POST",body:{}});revokeViews();setAccount(null);router.push(url(""));
         })}>{t.logout}</button></>:<Link className="button nav-button" href={url("auth/login")}>{t.login}</Link>}
       </nav></header>
-    {account?.email_verified&&<nav className="workspace-nav" aria-label={locale==="de"?"Persönlicher Bereich":"Personal space"}><Link href={url("events")}>{t.events}</Link><Link href={url("contacts")}>{locale==="de"?"Kontakte":"Contacts"}</Link><Link href={url("account/finances")}>{financeCopy(locale).statements}</Link><NotificationLink locale={locale}/></nav>}
-    {account?.email_verified&&<LiveUpdates accountId={account.id} eventId={path.includes("/invitation/")?undefined:path.match(/^events\/([a-f0-9-]{36})/i)?.[1].toLowerCase()} locale={locale} onLost={()=>{setAccount(null);setSessions([]);}}/>}
+    {account?.email_verified&&!limited&&<nav className="workspace-nav" aria-label={locale==="de"?"Persönlicher Bereich":"Personal space"}><Link href={url("events")}>{t.events}</Link><Link href={url("contacts")}>{locale==="de"?"Kontakte":"Contacts"}</Link><Link href={url("account/finances")}>{financeCopy(locale).statements}</Link><NotificationLink locale={locale}/></nav>}
+    {account?.email_verified&&!limited&&<LiveUpdates accountId={account.id} eventId={path.includes("/invitation/")?undefined:path.match(/^events\/([a-f0-9-]{36})/i)?.[1].toLowerCase()} locale={locale} onLost={()=>{setAccount(null);setSessions([]);}}/>}
     <main id="main">{content}</main><footer><Link className="footer-brand" href={url("")}>treffuno.</Link><p>{t.footer}</p><Link href={url("help")}>{t.help}</Link></footer></>;
 }
 function Example({locale,compact=false}:{locale:Locale;compact?:boolean}) {

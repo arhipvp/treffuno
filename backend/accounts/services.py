@@ -75,9 +75,9 @@ def mail_limit(request, email):
     limit("mail-address-day", email, 10, 86400)
 
 
-def check_fail_limit(identity):
+def check_fail_limit(identity, scope="auth-fail"):
     try:
-        n = int(connection().get(rate_key("auth-fail", identity, 900)) or 0)
+        n = int(connection().get(rate_key(scope, identity, 900)) or 0)
     except redis.RedisError as exc:
         raise DomainError("DEPENDENCY_UNAVAILABLE", 503) from exc
     if n >= 5:
@@ -187,6 +187,7 @@ def idempotent(request, operation, handler):
         user = Account.objects.select_for_update().get(pk=user.pk)
         if (
             not user.is_active
+            or user.state != "active"
             or not hmac.compare_digest(
                 request.session.get("_auth_user_hash", ""), user.get_session_auth_hash()
             )

@@ -1,4 +1,4 @@
-name: S01 to S07-T01 checks
+name: S01 to S07-T02 checks
 on:
   push:
     branches: [main, 'codex/**']
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 45
     env:
       CI: 'true'
       NEXT_TELEMETRY_DISABLED: '1'

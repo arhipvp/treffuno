@@ -9,7 +9,15 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .crypto import decrypt, token_value
-from .models import AccountAudit, AuthToken, EmailDelivery, LoginSession, NicknameReservation, RequestReplay
+from .models import (
+    Account,
+    AccountAudit,
+    AuthToken,
+    EmailDelivery,
+    LoginSession,
+    NicknameReservation,
+    RequestReplay,
+)
 
 COPY = {
     "de": {
@@ -73,7 +81,21 @@ def deliver_pending():
                 headers={"Message-ID": f"<{did}@treffuno.invalid>"},
             )
             message.attach_alternative("<p>" + escape(body).replace("\n", "<br>") + "</p>", "text/html")
-            message.send(fail_silently=False)
+            with transaction.atomic():
+                current = (
+                    Account.objects.select_for_update().filter(pk=token.account_id, state="active").first()
+                )
+                if (
+                    not current
+                    or not AuthToken.objects.filter(
+                        pk=token.pk,
+                        used_at__isnull=True,
+                        expires_at__gt=timezone.now(),
+                    ).exists()
+                ):
+                    EmailDelivery.objects.filter(pk=did).update(state="expired", lease_until=None)
+                    continue
+                message.send(fail_silently=False)
         except Exception:
             wait = [60, 300, 1800, 7200, 28800][min(delivery.attempts - 1, 4)]
             EmailDelivery.objects.filter(pk=did).update(

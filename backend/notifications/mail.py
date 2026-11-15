@@ -55,6 +55,8 @@ COPY = {
 
 NOTICE_SUBJECTS = {
     "de": {
+        "export_ready": "Export ist bereit",
+        "owner_deletion": "Veranstaltung wird gelöscht",
         "invitation": "Einladung zu einer Veranstaltung",
         "seat_offer": "Ein Platz ist verfügbar",
         "application_decision": "Entscheidung zu deiner Anfrage",
@@ -68,6 +70,8 @@ NOTICE_SUBJECTS = {
         "transfer_confirmation": "Überweisung prüfen",
     },
     "en": {
+        "export_ready": "Export ready",
+        "owner_deletion": "Event scheduled for deletion",
         "invitation": "Event invitation",
         "seat_offer": "A place is available",
         "application_decision": "Decision on your request",
@@ -273,7 +277,10 @@ def digest_content(account, now):
         notice.kind
         for notice, _ in eligible_notices(account, query, "in_app")
         if not policy.suppressed(
-            account.email_key, policy.CATEGORY[notice.kind], notice.event_id, notice.event.owner_id
+            account.email_key,
+            policy.CATEGORY[notice.kind],
+            notice.event_id,
+            notice.event.owner_id if notice.event_id else None,
         )
     )
 

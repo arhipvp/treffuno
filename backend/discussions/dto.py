@@ -16,7 +16,12 @@ def author(item, user):
     event = item.event
     _, rights = context(event, user)
     own = s.own(item, user)
-    former = not item.author or item.author.state != "accepted"
+    former = (
+        not item.author
+        or item.author.state != "accepted"
+        or not item.author.account_id
+        or item.author.account.state != "active"
+    )
     visible = own or (rights.get("members.view") and not former)
     return {
         "author_member_id": item.author_id if visible else None,

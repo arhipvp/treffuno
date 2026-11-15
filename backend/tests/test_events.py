@@ -3,12 +3,13 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
+from threading import Event as ThreadEvent
 from unittest.mock import patch
 
 import pytest
 from conftest import PASSWORD
 from django.conf import settings
-from django.db import close_old_connections, transaction
+from django.db import close_old_connections, connection, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -801,21 +802,55 @@ def test_guest_offer_can_be_accepted_and_expired_claim_is_denied(logged, event, 
     configure(logged, event, capacity=2)
     offer = Invitation.objects.get(event=event, purpose="seat_offer")
     token = offer.tokens.get(purpose="guest_offer")
-    assert (
-        call(
-            guest,
-            f"/guest-invitations/{offer.pk}/respond",
-            {"response": "yes"},
-            HTTP_X_INVITATION_TOKEN=token_value(token),
-        ).json()["state"]
-        == "accepted"
-    )
+    path = f"/guest-invitations/{offer.pk}/respond"
+    headers = {"HTTP_X_INVITATION_TOKEN": token_value(token)}
+    key = str(uuid.uuid4())
+    Account.objects.filter(pk=event.owner_id).update(state="deletion_pending")
+    blocked = call(guest, path, {"response": "yes"}, key=key, **headers)
+    assert blocked.status_code == 409 and blocked.json()["code"] == "EVENT_READ_ONLY"
+    token.refresh_from_db()
+    assert token.used_at is None
+    Account.objects.filter(pk=event.owner_id).update(state="active")
+    assert call(guest, path, {"response": "yes"}, key=key, **headers).json()["state"] == "accepted"
+    Account.objects.filter(pk=event.owner_id).update(state="deletion_pending")
+    replay = call(guest, path, {"response": "yes"}, key=key, **headers)
+    assert replay.status_code == 409 and replay.json()["code"] == "EVENT_READ_ONLY"
+    Account.objects.filter(pk=event.owner_id).update(state="active")
     InvitationToken.objects.filter(purpose="guest_claim").update(
         expires_at=timezone.now() - timedelta(seconds=1)
     )
     user, _ = another()
     call(guest, "/auth/login", {"email": user.email, "password": PASSWORD})
     assert call(guest, f"/guest-invitations/{offer.pk}/claim").status_code == 410
+
+
+@pytest.mark.django_db(transaction=True)
+def test_guest_response_waits_for_owner_deletion(event, logged, user):
+    invitation = invite(logged, event)
+    path = f"/guest-invitations/{invitation['invitation']['id']}/respond"
+    headers = {"HTTP_X_INVITATION_TOKEN": invitation["link"]["token"]}
+    acquiring_owner = ThreadEvent()
+
+    def observe_owner_lock(execute, sql, params, many, context):
+        if '"accounts_account"' in sql and "FOR UPDATE" in sql:
+            acquiring_owner.set()
+        return execute(sql, params, many, context)
+
+    def respond():
+        try:
+            with connection.execute_wrapper(observe_owner_lock):
+                return call(APIClient(), path, {"response": "yes"}, **headers)
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction.atomic():
+            Account.objects.select_for_update().get(pk=user.pk)
+            response = pool.submit(respond)
+            assert acquiring_owner.wait(timeout=10)
+            Account.objects.filter(pk=user.pk).update(state="deletion_pending")
+        blocked = response.result(timeout=10)
+    assert blocked.status_code == 409 and blocked.json()["code"] == "EVENT_READ_ONLY"
 
 
 @pytest.mark.django_db(transaction=True)

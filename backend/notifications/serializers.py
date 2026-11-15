@@ -10,7 +10,7 @@ SCOPES = ("event", "organizer", "global_invites", "global_optional")
 class NoticeDTO(d.Serializer):
     id = d.UUIDField()
     type = d.CharField()
-    event_id = d.UUIDField()
+    event_id = d.UUIDField(allow_null=True)
     resource_id = d.UUIDField()
     path = d.CharField()
     created_at = d.DateTimeField()

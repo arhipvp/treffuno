@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "finances",
     "materials",
     "notifications",
+    "data_rights",
     "realtime",
 ]
 MIDDLEWARE = [
@@ -98,6 +99,7 @@ CELERY_TASK_ROUTES = {
     "notifications.tasks.*": {"queue": "notifications"},
 }
 CELERY_BEAT_SCHEDULE = {
+    "data-rights": {"task": "data_rights.tasks.maintain", "schedule": 10.0},
     "realtime-recovery": {"task": "realtime.tasks.publish_pending", "schedule": 5.0},
     "media-recovery": {"task": "materials.tasks.process_media", "schedule": 10.0},
     "notification-delivery": {"task": "notifications.tasks.deliver", "schedule": 5.0},
@@ -119,6 +121,7 @@ DEFAULT_FROM_EMAIL = "Treffuno <notifications@treffuno.invalid>"
 # The S01 environment cannot send mail through an external provider.
 EXTERNAL_MAIL_ENABLED = False
 ANALYTICS_ENABLED = False
+EXPORT_ROOT = os.getenv("EXPORT_ROOT", "/media/private/exports")
 PRIVATE_STORAGE_ROOT = os.getenv("PRIVATE_STORAGE_ROOT", "/media/private")
 MEDIA_SCANNER_HOST = os.getenv("MEDIA_SCANNER_HOST", "scanner")
 MEDIA_EVENT_LIMIT = int(os.getenv("MEDIA_EVENT_LIMIT", str(1024**3)))

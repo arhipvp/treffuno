@@ -773,6 +773,82 @@ paths:
               schema:
                 $ref: '#/components/schemas/Ack'
           description: ''
+  /api/v1/auth/mfa/verify:
+    post:
+      operationId: verifyStaffMfa
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfaDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/auth/password-reset:
     post:
       operationId: requestPasswordReset
@@ -12091,6 +12167,304 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/exports:
+    get:
+      operationId: listExports
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportPage'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: createExport
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/exports/{export_id}:
+    get:
+      operationId: getExport
+      parameters:
+      - in: path
+        name: export_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/exports/{export_id}/download:
+    get:
+      operationId: downloadExport
+      parameters:
+      - in: path
+        name: export_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+            application/zip:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/guest-invitations/{invitation_id}/calendar.ics:
     get:
       operationId: downloadGuestCalendar
@@ -13460,6 +13834,144 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/me/deletion:
+    get:
+      operationId: getDeletion
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    post:
+      operationId: requestDeletion
+      parameters:
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeletionInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionDTO'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/me/email-change:
     post:
       operationId: requestEmailChange
@@ -14589,6 +15101,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/staff/status:
+    get:
+      operationId: getAdminStatus
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffStatus'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
 components:
   schemas:
     Account:
@@ -14627,6 +15202,9 @@ components:
           type: boolean
         state:
           type: string
+        is_staff:
+          type: boolean
+          readOnly: true
       required:
       - avatar_id
       - created_at
@@ -14635,6 +15213,7 @@ components:
       - email
       - email_verified
       - id
+      - is_staff
       - locale
       - nickname
       - revision
@@ -15623,6 +16202,54 @@ components:
       - EUR
       type: string
       description: '* `EUR` - EUR'
+    DeletionDTO:
+      type: object
+      properties:
+        state:
+          type: string
+        requested_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        grace_until:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        due_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        owned_events:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnedEvent'
+      required:
+      - due_at
+      - grace_until
+      - owned_events
+      - requested_at
+      - state
+    DeletionInputRequest:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/DeletionInputScopeEnum'
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - password
+      - scope
+    DeletionInputScopeEnum:
+      enum:
+      - account
+      type: string
+      description: '* `account` - account'
     DstFoldEnum:
       enum:
       - 0
@@ -16026,6 +16653,79 @@ components:
         * `pending` - pending
         * `approved` - approved
         * `disputed` - disputed
+    ExportDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        scope:
+          type: string
+        format:
+          type: string
+        state:
+          type: string
+        failure:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - created_at
+      - event_id
+      - expires_at
+      - failure
+      - format
+      - id
+      - scope
+      - state
+    ExportInputRequest:
+      type: object
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        scope:
+          $ref: '#/components/schemas/ExportInputScopeEnum'
+        format:
+          $ref: '#/components/schemas/FormatEnum'
+      required:
+      - format
+      - scope
+    ExportInputScopeEnum:
+      enum:
+      - account
+      - event
+      - photos
+      type: string
+      description: |-
+        * `account` - account
+        * `event` - event
+        * `photos` - photos
+    ExportPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportDTO'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - next_cursor
     FieldError:
       type: object
       properties:
@@ -16101,6 +16801,16 @@ components:
         * `none` - none
         * `own` - own
         * `all` - all
+    FormatEnum:
+      enum:
+      - json
+      - csv
+      - zip
+      type: string
+      description: |-
+        * `json` - json
+        * `csv` - csv
+        * `zip` - zip
     FulfillmentInputRequest:
       type: object
       properties:
@@ -16648,6 +17358,35 @@ components:
         * `exact` - exact
         * `weights` - weights
         * `percent` - percent
+    MfaDTO:
+      type: object
+      properties:
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - expires_at
+    MfaInputKindEnum:
+      enum:
+      - totp
+      - recovery
+      type: string
+      description: |-
+        * `totp` - totp
+        * `recovery` - recovery
+    MfaInputRequest:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/MfaInputKindEnum'
+        code:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 32
+      required:
+      - code
+      - kind
     ModeEnum:
       enum:
       - single
@@ -16676,7 +17415,9 @@ components:
         type:
           type: string
         event_id:
-          type: string
+          type:
+          - string
+          - 'null'
           format: uuid
         resource_id:
           type: string
@@ -16716,6 +17457,37 @@ components:
       - items
       - next_cursor
       - unread_count
+    OwnedEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        etag:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/Person'
+        offer_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        offer_expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - candidates
+      - etag
+      - id
+      - offer_expires_at
+      - offer_id
+      - title
     OwnershipAcceptRequest:
       type: object
       properties:
@@ -17122,6 +17894,17 @@ components:
       description: |-
         * `pending` - pending
         * `approved` - approved
+    Person:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
     PhotoCreateRequest:
       type: object
       properties:
@@ -18203,6 +18986,42 @@ components:
           minimum: 0
       required:
       - member_id
+    StaffStatus:
+      type: object
+      properties:
+        database:
+          type: string
+        queue:
+          type: string
+        storage:
+          type: string
+        mail:
+          type: string
+        exports:
+          type: object
+          additionalProperties:
+            type: integer
+        deletions:
+          type: object
+          additionalProperties:
+            type: integer
+        deliveries:
+          type: object
+          additionalProperties:
+            type: integer
+        gates:
+          type: object
+          additionalProperties:
+            type: boolean
+      required:
+      - database
+      - deletions
+      - deliveries
+      - exports
+      - gates
+      - mail
+      - queue
+      - storage
     StatementDTO:
       type: object
       properties:

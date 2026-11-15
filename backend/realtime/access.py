@@ -23,7 +23,7 @@ def session_user(key):
     data = row.get_decoded()
     try:
         user = Account.objects.filter(
-            pk=data.get("_auth_user_id"), is_active=True, email_verified_at__isnull=False
+            pk=data.get("_auth_user_id"), is_active=True, state="active", email_verified_at__isnull=False
         ).first()
     except (ValueError, TypeError):
         return None
