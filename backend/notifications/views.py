@@ -20,7 +20,7 @@ from realtime.events import record_self
 from . import calendar, feed, mail, policy
 from . import serializers as s
 from .models import GuestSubscription, MailToken, Notice, Preferences
-from .tasks import sandbox
+from .tasks import mail_available
 
 RECEIPT = OpenApiParameter("X-Guest-Receipt", str, OpenApiParameter.HEADER, required=True)
 ACK = {200: AckSerializer, **ERRORS}
@@ -218,7 +218,7 @@ class CalendarRequest(CapabilityView):
         def guard(user, event):
             calendar.assert_participation(event, events.authorize(event, user), user)
             if (
-                not sandbox()
+                not mail_available()
                 or not event.calendar_enabled
                 or not policy.enabled(user.pk, "calendar", "email", event.pk)
                 or policy.suppressed(user.email_key, "calendar", event.pk, event.owner_id)
@@ -278,7 +278,7 @@ class Subscribe(CapabilityView):
         if not event:
             raise DomainError("INVITE_UNAVAILABLE", 410)
         token = receipt(request, invitation_id)
-        if not sandbox() or event.lifecycle != "planning":
+        if not mail_available() or event.lifecycle != "planning":
             raise DomainError("FEATURE_GATED", 409)
         try:
             idem = uuid.UUID(request.headers.get("Idempotency-Key", ""))
@@ -360,7 +360,7 @@ class Verify(CapabilityView):
         guest = token.guest
         if (
             token.used_at
-            or not sandbox()
+            or not mail_available()
             or not policy.valid_confirmation(token.delivery, guest, event)
             or guest.email_key != token.email_key
         ):

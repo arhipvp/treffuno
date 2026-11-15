@@ -92,8 +92,14 @@ class EventsView(BaseView):
         responses={201: s.EventDTO, **ERRORS},
     )
     def post(self, request):
+        from measurement.services import start
+
+        flow_id = None
+
         def create(user, event):
+            nonlocal flow_id
             value = parse(s.EventCreate, request)
+            flow_id = value.pop("measurement_flow_id", None)
             limit("event-create", str(user.pk), 50, 86400)
             event = Event.objects.create(owner=user, **value)
             Membership.objects.create(event=event, account=user, state="accepted", rsvp="yes")
@@ -109,7 +115,14 @@ class EventsView(BaseView):
                 raise DomainError("NOT_FOUND", 404)
             return d.event_data(current, user)
 
-        return d.mutation(request, "createEvent", create, permission=None, replay_transform=replay)
+        return d.mutation(
+            request,
+            "createEvent",
+            create,
+            permission=None,
+            replay_transform=replay,
+            on_success=lambda user, response, oid: start(user, flow_id, oid, response.data["id"]),
+        )
 
 
 class EventView(BaseView):

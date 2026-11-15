@@ -135,11 +135,12 @@ def status(request):
         storage = "ok" if usage.free >= usage.total // 5 else "limited"
     except OSError:
         storage = "error"
+    mail = "local" if settings.EMAIL_HOST == "mailpit" else "disabled"
     return {
         "database": "ok",
         "queue": queue,
         "storage": storage,
-        "mail": "local" if settings.EMAIL_HOST == "mailpit" else "disabled",
+        "mail": "smtp" if settings.EXTERNAL_MAIL_ENABLED else mail,
         "exports": totals(ExportJob, ("pending", "running", "ready", "failed", "expired")),
         "deletions": {
             "pending": DeletionRequest.objects.filter(completed_at=None).count(),

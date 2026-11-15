@@ -1,0 +1,7 @@
+www.treffuno.de {
+    redir https://treffuno.de{uri} permanent
+}
+
+treffuno.de {
+    reverse_proxy treffuno-gateway:8080
+}

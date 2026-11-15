@@ -11,6 +11,9 @@ x-backend: &backend
     POSTGRES_PASSWORD: local
     VALKEY_URL: redis://valkey:6379/0
     CELERY_RESULT_BACKEND: redis://valkey:6379/1
+    ANALYTICS_ENABLED: ${ANALYTICS_ENABLED:-0}
+    ANALYTICS_ENDPOINT: ${ANALYTICS_ENDPOINT:-}
+    ANALYTICS_INGEST_KEY: ${ANALYTICS_INGEST_KEY:-}
   read_only: true
   tmpfs: [/tmp]
   networks: [internal]
@@ -89,6 +92,10 @@ services:
       - media-ready:/media/private/ready:ro
       - exports:/media/private/exports
     mem_limit: 512m
+    depends_on: {backend: {condition: service_healthy}}
+  measurement:
+    <<: *backend
+    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --concurrency, "1", -Q, measurement]
     depends_on: {backend: {condition: service_healthy}}
   scanner:
     image: clamav/clamav:1.4@sha256:cbc30de94b6e9b33ac14136ff45306cee02a1f9ae522394a3cc5b9215d1affe9

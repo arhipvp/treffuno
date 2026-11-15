@@ -1,4 +1,4 @@
-"""Full S01 to S07-T02 verification. Isolated synthetic data and loopback services."""
+"""Full S01 to S07-T03 verification. Isolated synthetic data and loopback services."""
 import argparse
 import os
 import re
@@ -23,6 +23,9 @@ def main():
     parser.add_argument("--skip-build", action="store_true")
     parser.add_argument("--skip-browser", action="store_true")
     args = parser.parse_args()
+    os.environ["ANALYTICS_ENABLED"] = "1"
+    os.environ["ANALYTICS_ENDPOINT"] = ""
+    os.environ["ANALYTICS_INGEST_KEY"] = ""
     run(sys.executable, ROOT / "ops/safeguards.py")
     if not args.skip_build:
         compose(True, "build", "backend")
@@ -60,6 +63,9 @@ def main():
     run("docker", "run", "--rm", "--network", "none", "treffuno-frontend:local", "node", "-e",
         "const fs=require('fs'); for(const n of ['.local','.env','AGENTS.md','src','tests','e2e']) "
         "if(fs.existsSync('/app/'+n))process.exit(1)")
+    run("docker", "run", "--rm", "--network", "none",
+        "-v", f"{ROOT / 'ops/smoke_public.mjs'}:/smoke.mjs:ro",
+        "treffuno-frontend:local", "node", "/smoke.mjs")
     up(True, build=False)
     backend("python", "manage.py", "smoke_services")
     backend("python", "manage.py", "smoke_events")
@@ -83,7 +89,7 @@ def main():
         run(npm, "ci", "--no-audit", "--no-fund", cwd=ROOT / "frontend")
         run(npm, "run", "test:e2e", cwd=ROOT / "frontend",
             env={**os.environ, "BASE_URL": "http://localhost:18090"})
-        logs = compose(True, "logs", "--no-color", "backend", "frontend", "worker", "scheduler", "realtime", "media", "notifications", "data_rights", capture=True).stdout
+        logs = compose(True, "logs", "--no-color", "backend", "frontend", "worker", "scheduler", "realtime", "media", "notifications", "data_rights", "measurement", capture=True).stdout
         assert not re.search(
             r"#token=|River!Forest|New!Copper|[\w.+-]+@example\.invalid|S04 private body|Task comment|"
             r"Retained edit|Polling fallback text|Synthetic finance comment|Retained cost input|Concurrent cost edit|"
@@ -123,7 +129,7 @@ def main():
                 "assert Delivery.objects.filter(kind='calendar_cancel',state='sent').exists()")
         backend("python", "manage.py", "smoke_media", "--persistence")
         run(sys.executable, ROOT / "ops/restore_media_test.py")
-    print("S01 to S07-T02 checks passed. Test environment remains on loopback port 18090.", flush=True)
+    print("S01 to S07-T03 checks passed. Test environment remains on loopback port 18090.", flush=True)
 
 
 if __name__ == "__main__":

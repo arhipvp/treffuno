@@ -1684,6 +1684,22 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/api/v1/me/analytics-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setAnalyticsConsent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/avatar/uploads": {
         parameters: {
             query?: never;
@@ -1972,6 +1988,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/measurement/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ackMeasurement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/measurement/flows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createMeasurementFlow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/unsubscribe": {
         parameters: {
             query?: never;
@@ -2036,11 +2084,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMeasurementSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Account: {
+            readonly analytics_consent: components["schemas"]["ConsentStatus"];
             readonly avatar_id: string | null;
             /** Format: uuid */
             id: string;
@@ -2073,6 +2138,17 @@ export interface components {
             ok: boolean;
             /** Format: uuid */
             operation_id?: string;
+        };
+        AckInputRequest: {
+            scenario_id: components["schemas"]["ScenarioIdEnum"];
+            phase: components["schemas"]["PhaseEnum"];
+            /** Format: uuid */
+            flow_id: string;
+            /** Format: uuid */
+            operation_id: string;
+        };
+        AckOutput: {
+            ok: boolean;
         };
         ApplyPollRequest: {
             event_etag: string;
@@ -2343,6 +2419,17 @@ export interface components {
             next_cursor: string | null;
             allowed_actions: string[];
         };
+        ConsentInputRequest: {
+            enabled: boolean;
+            consent_version: string;
+        };
+        ConsentStatus: {
+            available: boolean;
+            enabled: boolean;
+            consent_version: string;
+            /** Format: date-time */
+            granted_at: string | null;
+        };
         ContactCreateRequest: {
             /** Format: uuid */
             target_account_id?: string | null;
@@ -2515,6 +2602,8 @@ export interface components {
             city?: string;
             venue?: string;
             online_url?: (string | null) | string;
+            /** Format: uuid */
+            measurement_flow_id?: string | null;
         };
         EventDTO: {
             /** Format: uuid */
@@ -2668,6 +2757,17 @@ export interface components {
          * @enum {string}
          */
         FinanceScopeEnum: "none" | "own" | "all";
+        FlowInputRequest: {
+            scenario_id: components["schemas"]["ScenarioIdEnum"];
+            page: components["schemas"]["PageEnum"];
+            locale: components["schemas"]["LocaleEnum"];
+        };
+        FlowOutput: {
+            /** Format: uuid */
+            flow_id: string;
+            /** Format: uuid */
+            open_operation_id: string;
+        };
         /**
          * @description * `json` - json
          *     * `csv` - csv
@@ -2951,6 +3051,12 @@ export interface components {
             state: string;
         };
         /**
+         * @description * `events` - events
+         *     * `event_create` - event_create
+         * @enum {string}
+         */
+        PageEnum: "events" | "event_create";
+        /**
          * @description * `task` - task
          *     * `cost_item` - cost_item
          * @enum {string}
@@ -3093,6 +3199,11 @@ export interface components {
             id: string;
             name: string;
         };
+        /**
+         * @description * `result_success` - result_success
+         * @enum {string}
+         */
+        PhaseEnum: "result_success";
         PhotoCreateRequest: {
             caption?: string;
             /** Format: date-time */
@@ -3407,6 +3518,11 @@ export interface components {
             /** @default 0 */
             accompanying_children: number;
         };
+        /**
+         * @description * `private_event_preparation` - private_event_preparation
+         * @enum {string}
+         */
+        ScenarioIdEnum: "private_event_preparation";
         ScheduleChangeRequest: {
             /** Format: date-time */
             starts_at?: string | null;
@@ -3527,6 +3643,13 @@ export interface components {
             next_cursor: string | null;
             items: components["schemas"]["StatementEvent"][];
         };
+        /**
+         * @description * `unknown` - unknown
+         *     * `stale` - stale
+         *     * `ok` - ok
+         * @enum {string}
+         */
+        StatusEnum: "unknown" | "stale" | "ok";
         SuggestionList: {
             items: components["schemas"]["AccountSummary"][];
             next_cursor: string | null;
@@ -3708,6 +3831,16 @@ export interface components {
             display_name: string;
             mime: string;
             byte_size: number;
+        };
+        Usage: {
+            status: components["schemas"]["StatusEnum"];
+            /** Format: date-time */
+            last_success_at: string | null;
+            pending: number;
+            delivered: number;
+            expired: number;
+            failed: number;
+            erasures_pending: number;
         };
         VerifyRequest: {
             token: string;
@@ -17568,6 +17701,97 @@ export interface operations {
             };
         };
     };
+    setAnalyticsConsent: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Same-origin CSRF token obtained from GET /api/v1/auth/csrf. */
+                "X-CSRFToken": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentStatus"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     reserveAvatarUpload: {
         parameters: {
             query?: never;
@@ -19604,6 +19828,188 @@ export interface operations {
             };
         };
     };
+    ackMeasurement: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Same-origin CSRF token obtained from GET /api/v1/auth/csrf. */
+                "X-CSRFToken": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AckInputRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AckOutput"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createMeasurementFlow: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /** @description Same-origin CSRF token obtained from GET /api/v1/auth/csrf. */
+                "X-CSRFToken": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlowInputRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowOutput"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     unsubscribeNotifications: {
         parameters: {
             query?: never;
@@ -19892,6 +20298,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffStatus"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMeasurementSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
                 };
             };
             401: {

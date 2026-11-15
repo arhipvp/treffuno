@@ -15,8 +15,10 @@ from .models import CalendarRecipient, Delivery, GuestSubscription, MailToken, N
 RETRY_SECONDS = (60, 300, 1800, 7200, 28800)
 
 
-def sandbox():
-    return settings.APP_ENV in {"test", "development"} and settings.EMAIL_HOST == "mailpit"
+def mail_available():
+    return settings.EXTERNAL_MAIL_ENABLED or (
+        settings.APP_ENV in {"test", "development"} and settings.EMAIL_HOST == "mailpit"
+    )
 
 
 def failure_state(row, error):
@@ -83,7 +85,7 @@ def process(row_id):
 
 @shared_task(queue="notifications")
 def deliver():
-    if not sandbox():
+    if not mail_available():
         return
     now = timezone.now()
     Delivery.objects.filter(state="sending", lease_until__lt=now).update(
@@ -139,7 +141,7 @@ def reconcile_calendar_preferences():
 
 @shared_task(queue="notifications")
 def schedule():
-    if not sandbox():
+    if not mail_available():
         return
     now = timezone.now()
     feed.due_tasks(now)

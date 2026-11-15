@@ -31,5 +31,5 @@ export async function api<T>(path: string, options: {method?:string; body?:unkno
   } catch { throw new ApiError("NETWORK_ERROR",0); }
   const body=await r.json().catch(()=>({}));
   if(!r.ok) throw new ApiError(body.code ?? "REQUEST_FAILED",r.status,body.fields ?? []);
-  return {data:body as T,etag:r.headers.get("ETag") ?? ""};
+  return {data:body as T,etag:r.headers.get("ETag") ?? "",operationId:r.headers.get("X-Operation-Id") ?? ""};
 }
