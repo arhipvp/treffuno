@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "materials",
     "notifications",
     "data_rights",
+    "measurement",
     "realtime",
 ]
 MIDDLEWARE = [
@@ -99,6 +100,7 @@ CELERY_TASK_ROUTES = {
     "notifications.tasks.*": {"queue": "notifications"},
 }
 CELERY_BEAT_SCHEDULE = {
+    "measurement": {"task": "measurement.tasks.maintain", "schedule": 30.0},
     "data-rights": {"task": "data_rights.tasks.maintain", "schedule": 10.0},
     "realtime-recovery": {"task": "realtime.tasks.publish_pending", "schedule": 5.0},
     "media-recovery": {"task": "materials.tasks.process_media", "schedule": 10.0},
@@ -115,12 +117,29 @@ CHANNEL_LAYERS = {
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = "mailpit" if LOCAL else os.getenv("SMTP_HOST", "")
 EMAIL_PORT = 1025 if LOCAL else int(os.getenv("SMTP_PORT", "587"))
-EMAIL_USE_TLS = not LOCAL
+SMTP_SECURITY = os.getenv("SMTP_SECURITY", "starttls")
+if not LOCAL and SMTP_SECURITY not in {"starttls", "tls"}:
+    raise RuntimeError("Production SMTP requires TLS")
+EMAIL_USE_TLS = not LOCAL and SMTP_SECURITY == "starttls"
+EMAIL_USE_SSL = not LOCAL and SMTP_SECURITY == "tls"
 EMAIL_TIMEOUT = 8
-DEFAULT_FROM_EMAIL = "Treffuno <notifications@treffuno.invalid>"
-# The S01 environment cannot send mail through an external provider.
-EXTERNAL_MAIL_ENABLED = False
-ANALYTICS_ENABLED = False
+DEFAULT_FROM_EMAIL = os.getenv("SMTP_FROM", "Treffuno <notifications@treffuno.invalid>")
+EMAIL_HOST_USER = "" if LOCAL else os.getenv("SMTP_USER", "")
+EMAIL_HOST_PASSWORD = "" if LOCAL else os.getenv("SMTP_PASSWORD", "")
+EXTERNAL_MAIL_ENABLED = not LOCAL and os.getenv("EXTERNAL_MAIL_ENABLED") == "1"
+REGISTRATION_ENABLED = LOCAL or os.getenv("REGISTRATION_ENABLED") == "1"
+if EXTERNAL_MAIL_ENABLED and (
+    not all((EMAIL_HOST, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD)) or ".invalid>" in DEFAULT_FROM_EMAIL
+):
+    raise RuntimeError("Production mail needs an authenticated SMTP relay and verified sender")
+if not LOCAL and REGISTRATION_ENABLED and not EXTERNAL_MAIL_ENABLED:
+    raise RuntimeError("Production registration requires working email configuration")
+ANALYTICS_ENABLED = os.getenv("ANALYTICS_ENABLED") == "1"
+ANALYTICS_SYNTHETIC = LOCAL or os.getenv("ANALYTICS_SYNTHETIC") == "1"
+ANALYTICS_ENDPOINT = os.getenv("ANALYTICS_ENDPOINT", "").rstrip("/")
+ANALYTICS_INGEST_KEY = os.getenv("ANALYTICS_INGEST_KEY", "")
+if not LOCAL and ANALYTICS_ENABLED and not all((ANALYTICS_ENDPOINT, ANALYTICS_INGEST_KEY)):
+    raise RuntimeError("Production measurements require a private receiver and separate ingest credential")
 EXPORT_ROOT = os.getenv("EXPORT_ROOT", "/media/private/exports")
 PRIVATE_STORAGE_ROOT = os.getenv("PRIVATE_STORAGE_ROOT", "/media/private")
 MEDIA_SCANNER_HOST = os.getenv("MEDIA_SCANNER_HOST", "scanner")
@@ -158,7 +177,7 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.7.0",
     "DESCRIPTION": (
         "Implemented S01 accounts, S02 event access, S03 preparation, S04 discussions, "
-        "S05 finances, S06 private media and S07 notification and calendar operations. "
+        "S05 finances, S06 private media, S07 notifications, data rights and opt-in measurement. "
         "Later stages remain planned."
     ),
     "OAS_VERSION": "3.1.0",

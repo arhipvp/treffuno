@@ -78,6 +78,8 @@ def status(user):
 
 
 def request_deletion(user, request):
+    from measurement.services import revoke
+
     from .notices import deletion_requested
 
     now = timezone.now()
@@ -90,6 +92,7 @@ def request_deletion(user, request):
         },
     )
     if created:
+        revoke(user)
         user.state = PENDING
         user.discoverable = False
         user.is_staff = False
@@ -217,6 +220,8 @@ def purge_account(row):
 
 
 def restore_erasure(entries):
+    from measurement.services import revoke
+
     # Apply the newer ledger before exposing a restored database to the gateway.
     for entry in entries:
         row, _ = DeletionRequest.objects.get_or_create(
@@ -225,6 +230,8 @@ def restore_erasure(entries):
         )
         with transaction.atomic():
             account = Account.objects.select_for_update().filter(pk=row.pk).first()
+            if account:
+                revoke(account)
             if account and account.state != PENDING:
                 account.state = PENDING
                 account.discoverable = account.is_staff = False

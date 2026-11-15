@@ -197,6 +197,7 @@ def mutation(
     guard=None,
     replay_transform=None,
     touch_event=True,
+    on_success=None,
 ):
     require_user(request, verified=True)
     try:
@@ -257,6 +258,8 @@ def mutation(
         if event and touch_event and event.revision == prior_revision:
             save(event)
         oid = uuid.uuid4()
+        if on_success:
+            on_success(user, response, oid)
         RequestReplay.objects.filter(account=user, operation=operation, key=key).delete()
         RequestReplay.objects.create(
             account=user,

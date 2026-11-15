@@ -103,6 +103,8 @@ class RegisterView(BaseView):
         responses={202: s.AckSerializer, **ERRORS},
     )
     def post(self, request):
+        if not settings.REGISTRATION_ENABLED:
+            raise DomainError("REGISTRATION_UNAVAILABLE", 503)
         value = data(s.RegisterSerializer, request)
         mail_limit(request, value["email"])
         draft = Account(nickname=value["nickname"], display_name=value["display_name"])

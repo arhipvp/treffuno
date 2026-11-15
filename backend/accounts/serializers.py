@@ -1,7 +1,10 @@
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+
+from measurement.serializers import ConsentStatus
 
 from .crypto import normalize_email
 
@@ -84,6 +87,7 @@ class ProfilePatchSerializer(StrictSerializer):
 
 
 class AccountSerializer(serializers.Serializer):
+    analytics_consent = serializers.SerializerMethodField()
     avatar_id = serializers.SerializerMethodField()
     id = serializers.UUIDField()
     revision = serializers.IntegerField()
@@ -98,6 +102,12 @@ class AccountSerializer(serializers.Serializer):
     discoverable = serializers.BooleanField()
     state = serializers.CharField()
     is_staff = serializers.BooleanField(read_only=True)
+
+    @extend_schema_field(ConsentStatus)
+    def get_analytics_consent(self, obj):
+        from measurement.services import preference
+
+        return preference(obj)
 
     def get_email_verified(self, obj) -> bool:
         return obj.email_verified_at is not None

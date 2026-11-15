@@ -48,3 +48,7 @@
 .notification-category .check{margin:8px 0}
 .notification-panel{margin-top:16px}
 .notification-panel form + .button{margin-top:12px}
+.reading-page > .panel { margin-block: 1rem; }
+.reading-page table { width: 100%; border-collapse: collapse; text-align: start; }
+.reading-page th, .reading-page td { text-align: start; padding: .6rem .35rem; }
+.reading-page .legal-text { white-space: pre-line; overflow-wrap: anywhere; }

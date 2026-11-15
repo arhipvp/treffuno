@@ -14,9 +14,10 @@ import { IdentityMedia } from "./Materials";
 import Notifications, { MailAction, NotificationLink, NotificationPreferences } from "./Notifications";
 import { Privacy, Staff, privacyLabel } from "./DataRights";
 import { financeCopy } from "@/lib/finance-copy";
+import { clearMeasurement } from "@/lib/measurement";
 
 type Fields=Record<string,string>;
-export default function App({locale,path,returnTo}:{locale:Locale;path:string;returnTo?:string}) {
+export default function App({locale,path,returnTo,legalLinks}:{locale:Locale;path:string;returnTo?:string;legalLinks?:ReactNode}) {
   const t=copy[locale],router=useRouter();
   const [account,setAccount]=useState<Account|null>(null);
   const [loaded,setLoaded]=useState(false);
@@ -102,7 +103,7 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
   else if(protectedPage&&connectionError&&!account) content=panel(t.network,"",<button className="button" onClick={()=>window.location.reload()}>{t.retry}</button>);
   else if(protectedPage&&!account) content=panel(t.signedOut,t.signedOutIntro,<Link className="button primary" href={url("auth/login")}>{t.login}</Link>);
   else if(protectedPage&&limited&&path!=="account/privacy") content=panel(privacyLabel(locale),"",<Link className="button secondary" href={url("account/privacy")}>{privacyLabel(locale)}</Link>);
-  else if(path==="account/privacy"&&account?.email_verified) content=<Privacy locale={locale} onDeleted={()=>{revokeViews();setAccount(null);router.push(url("auth/login")+"?return_to="+encodeURIComponent(url("account/privacy")));}}/>;
+  else if(path==="account/privacy"&&account?.email_verified) content=<Privacy locale={locale} account={account} onDeleted={()=>{clearMeasurement(account.id);revokeViews();setAccount(null);router.push(url("auth/login")+"?return_to="+encodeURIComponent(url("account/privacy")));}}/>;
   else if(path==="staff"&&account?.is_staff) content=<Staff locale={locale}/>;
   else if(path==="staff"||path==="account/privacy") content=panel(t.verifyRequired,t.verifyPending,<Link href={url("account")}>{t.account}</Link>);
   else if(path==="auth/register") content=panel(t.registerTitle,t.registerIntro,
@@ -176,7 +177,7 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
       {account.is_staff&&<Link className="button secondary" href={url("staff")}>{locale==="de"?"Systemstatus":"System status"}</Link>}
       <Link className="button secondary" href={url("account/sessions")}>{t.sessions} →</Link>
       <button className="button secondary" disabled={pending} onClick={()=>void perform(async()=>{
-        await api("/auth/logout",{method:"POST",body:{}});revokeViews();setAccount(null);router.push(url(""));
+        await api("/auth/logout",{method:"POST",body:{}});clearMeasurement(account.id);revokeViews();setAccount(null);router.push(url(""));
       })}>{t.logout}</button>
       <details><summary>{t.emailChange}</summary><p>{t.emailChangeHint}</p><form onSubmit={e=>submit(e,async fd=>{
         await api("/auth/reauthenticate",{method:"POST",body:{password:value(fd,"current_password")}});
@@ -210,16 +211,7 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
       })}>{t.resend}</button></div>}
     {notice()}<div className="panel empty-state"><span className="empty-icon" aria-hidden="true">✳</span><h2>{t.emptyEvents}</h2><p>{t.emptyEventsHint}</p>
       <Link className="text-link" href={url("account")}>{t.account} →</Link></div></section>;
-  else if(path==="help") content=<section className="reading-page">{heading(t.helpTitle,t.helpIntro)}
-    <div className="panel"><ol className="help-steps">{[t.help1,t.help2,t.help3].map((p,i)=><li key={i}><span>{i+1}</span><p>{p}</p></li>)}</ol>
-      <Link className="button primary" href={url(account?"account":"auth/register")}>{account?t.account:t.start}</Link></div></section>;
-  else if(path==="example") content=<section className="reading-page">{heading(t.demoTitle,t.demoIntro)}
-    <div className="demo-banner">{t.demoLabel}</div><Example locale={locale}/></section>;
-  else content=<section className="hero"><div className="hero-copy"><span className="eyebrow">{t.eyebrow}</span><h1>{t.tagline}</h1><p className="lead">{t.intro}</p>
-    <div className="hero-actions"><Link className="button primary" href={url(account?"events":"auth/register")}>{account?t.events:t.start}<span aria-hidden="true">↗</span></Link>
-      <Link className="text-link" href={url("example")}>{t.example} →</Link></div>
-    <p className="hero-note">{t.privacyNote}</p><div className="small-rule"/><span className="hero-caption">DE / EN · Treffuno</span></div>
-    <div className="hero-visual"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><Example locale={locale} compact/></div></section>;
+  else content=null;
 
   return <><a href="#main" className="skip-link">{locale==="de"?"Zum Inhalt":"Skip to content"}</a>
     <header className="header"><Link href={url("")} className="brand" aria-label="Treffuno"><span className="brand-mark" aria-hidden="true"><i/><i/></span>treffuno<span className="brand-dot">.</span></Link>
@@ -231,17 +223,10 @@ export default function App({locale,path,returnTo}:{locale:Locale;path:string;re
           if(token&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.button===0){e.preventDefault();router.push(otherPath);}
         }}>{other.toUpperCase()}</Link>
         {account?<><Link href={url(limited?"account/privacy":"account")} className="nav-account">{t.account}</Link><button className="nav-logout" disabled={pending} onClick={()=>void perform(async()=>{
-          await api("/auth/logout",{method:"POST",body:{}});revokeViews();setAccount(null);router.push(url(""));
+          await api("/auth/logout",{method:"POST",body:{}});clearMeasurement(account.id);revokeViews();setAccount(null);router.push(url(""));
         })}>{t.logout}</button></>:<Link className="button nav-button" href={url("auth/login")}>{t.login}</Link>}
       </nav></header>
     {account?.email_verified&&!limited&&<nav className="workspace-nav" aria-label={locale==="de"?"Persönlicher Bereich":"Personal space"}><Link href={url("events")}>{t.events}</Link><Link href={url("contacts")}>{locale==="de"?"Kontakte":"Contacts"}</Link><Link href={url("account/finances")}>{financeCopy(locale).statements}</Link><NotificationLink locale={locale}/></nav>}
     {account?.email_verified&&!limited&&<LiveUpdates accountId={account.id} eventId={path.includes("/invitation/")?undefined:path.match(/^events\/([a-f0-9-]{36})/i)?.[1].toLowerCase()} locale={locale} onLost={()=>{setAccount(null);setSessions([]);}}/>}
-    <main id="main">{content}</main><footer><Link className="footer-brand" href={url("")}>treffuno.</Link><p>{t.footer}</p><Link href={url("help")}>{t.help}</Link></footer></>;
-}
-function Example({locale,compact=false}:{locale:Locale;compact?:boolean}) {
-  const t=copy[locale];
-  return <div className={"example-card "+(compact?"compact":"")}><div className="example-cover"><span aria-hidden="true" className="sun"/><div className="hill hill-one"/><div className="hill hill-two"/><span className="example-tag">{t.demoLabel}</span></div>
-    <div className="example-content"><p className="eyebrow">{t.date}</p><h2>{t.demoTitle}</h2><p className="example-subtitle">{t.together}</p><div className="example-divider"/><h3>{t.prep}</h3>
-      {[t.demoTask1,t.demoTask2,t.demoTask3].map((label,i)=><div className="example-task" key={label}><span aria-hidden="true" className={"task-dot "+(i===0?"checked":"")}>{i===0?"✓":""}</span><span>{label}</span><span className="task-state">{i===0?t.done:t.open}</span></div>)}
-    </div></div>;
+    <main id="main">{content}</main><footer><Link className="footer-brand" href={url("")}>treffuno.</Link><p>{t.footer}</p>{legalLinks}<Link href={url("help")}>{t.help}</Link></footer></>;
 }

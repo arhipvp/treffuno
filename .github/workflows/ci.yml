@@ -1,4 +1,4 @@
-name: S01 to S07-T02 checks
+name: S01 to S07-T03 checks
 on:
   push:
     branches: [main, 'codex/**']

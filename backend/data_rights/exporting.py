@@ -92,6 +92,7 @@ def ledger(event, member, scope, personal=False):
 
 
 def account_data(user):
+    from measurement.services import preference
     from notifications.models import Preferences
 
     memberships = list(
@@ -115,6 +116,7 @@ def account_data(user):
             "adult_confirmed_at": user.adult_confirmed_at,
         },
         "preferences": channels(preferences),
+        "analytics_consent": preference(user),
         "muted_events": sorted(
             str(identifier) for identifier in preferences.muted.values_list("pk", flat=True)
         )

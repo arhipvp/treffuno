@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import {useEffect, useRef, useState, type FormEvent} from "react";
-import {api, ApiError} from "@/lib/api";
+import {api, ApiError, type Account} from "@/lib/api";
 import type {components} from "@/lib/api-schema";
 import type {Locale} from "@/lib/i18n";
 import {useResource} from "@/lib/use-resource";
+import {MeasurementPreference, MeasurementUsage} from "./Measurement";
 
 type Schema = components["schemas"];
 type ExportScope = "account" | "event" | "photos";
@@ -24,7 +25,7 @@ const words = {
     verify: "Bestätigen", staffError: "Der Code konnte nicht bestätigt werden.",
     database: "Datenbank", queue: "Warteschlange", storage: "Speicher", mail: "Zustellung",
     exports: "Exporte", deletions: "Löschungen", deliveries: "Zustellaufträge", gates: "Funktionsfreigaben",
-    ok: "Verfügbar", limited: "Begrenzt", local: "Lokaler Posteingang", disabled: "Deaktiviert",
+    ok: "Verfügbar", limited: "Begrenzt", local: "Lokaler Posteingang", smtp: "SMTP-Relay", disabled: "Deaktiviert",
     sending: "Wird gesendet", overdue: "Überfällig", completed: "Abgeschlossen", delivery_unknown: "Unbekannter Zustellstatus",
     external_mail: "Externe E-Mail", third_party_email: "E-Mail-Adressen Dritter", analytics: "Analyse", public_events: "Öffentliche Veranstaltungen",
   },
@@ -42,7 +43,7 @@ const words = {
     verify: "Verify", staffError: "The code could not be verified.",
     database: "Database", queue: "Queue", storage: "Storage", mail: "Mail",
     exports: "Exports", deletions: "Deletions", deliveries: "Delivery jobs", gates: "Feature gates",
-    ok: "Available", limited: "Limited", local: "Local inbox", disabled: "Disabled",
+    ok: "Available", limited: "Limited", local: "Local inbox", smtp: "SMTP relay", disabled: "Disabled",
     sending: "Sending", overdue: "Overdue", completed: "Completed", delivery_unknown: "Unknown delivery status",
     external_mail: "External email", third_party_email: "Third-party email", analytics: "Analytics", public_events: "Public events",
   },
@@ -110,7 +111,7 @@ function ExportRow({job,locale}:{job:Schema["ExportDTO"];locale:Locale}) {
   </div>{job.state==="ready"&&<button className="button secondary" type="button" onClick={()=>void download()}>{t.download}</button>}</li>;
 }
 
-export function Privacy({locale,onDeleted}:{locale:Locale;onDeleted:()=>void}) {
+export function Privacy({locale,account,onDeleted}:{locale:Locale;account:Account;onDeleted:()=>void}) {
   const t = words[locale];
   const status = useResource<Schema["DeletionDTO"]>("/me/deletion");
   const history = useResource<Schema["ExportPage"]>("/exports");
@@ -137,6 +138,7 @@ export function Privacy({locale,onDeleted}:{locale:Locale;onDeleted:()=>void}) {
     finally {setWorking(false);}
   }
   return <section className="account-page"><h1>{t.privacy}</h1>
+    {account.state==="active"&&<MeasurementPreference account={account} locale={locale}/>}
     <section className="panel"><h2>{t.history}</h2><ExportActions scope="account" locale={locale} onCreated={reload}/>
       {history.loading&&<p role="status">{t.loading}</p>}
       {!!history.error&&<p role="alert">{message(locale,history.error)}</p>}
@@ -224,9 +226,9 @@ export function Staff({locale}:{locale:Locale}) {
       {error&&<p role="alert">{error}</p>}
       <button className="button primary" disabled={working}>{t.verify}</button>
     </form>:status.error?<p role="alert">{t.error}</p>:status.data&&
-      <div className="panel">{Object.entries(status.data).map(([key,value])=><section key={key}><h2>{label(key)}</h2>
+      <><div className="panel">{Object.entries(status.data).map(([key,value])=><section key={key}><h2>{label(key)}</h2>
       {typeof value==="object"?<dl>{Object.entries(value).map(([name,count])=><div key={name}>
         <dt>{label(name)}</dt><dd>{typeof count==="boolean"?(count?t.ok:t.disabled):Number(count)}</dd>
-      </div>)}</dl>:<p>{label(value)}</p>}</section>)}</div>}
+      </div>)}</dl>:<p>{label(value)}</p>}</section>)}</div><MeasurementUsage locale={locale}/></>}
   </section>;
 }

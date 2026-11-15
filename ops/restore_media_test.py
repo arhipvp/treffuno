@@ -23,7 +23,7 @@ def main():
     database = "restore_s06_" + suffix
     directory = "/tmp/" + database
     # Database and files are captured while application writers are stopped.
-    compose(True, "stop", "gateway", "scheduler", "backend", "worker", "realtime", "media", "notifications", "data_rights")
+    compose(True, "stop", "gateway", "scheduler", "backend", "worker", "realtime", "media", "notifications", "data_rights", "measurement")
     try:
         compose(True, "run", "--rm", "--no-deps", "backend", "uv", "run", "--no-sync",
                 "python", "manage.py", "smoke_erasure", "prepare")

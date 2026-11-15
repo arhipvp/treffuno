@@ -88,6 +88,7 @@ class EventPatch(StrictSerializer):
 class EventCreate(EventPatch):
     title = d.CharField(max_length=160)
     timezone = d.CharField(max_length=80)
+    measurement_flow_id = d.UUIDField(required=False, allow_null=True, write_only=True)
 
     def validate(self, attrs):
         if "cover_attachment_id" in attrs:

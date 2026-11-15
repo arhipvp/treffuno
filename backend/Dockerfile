@@ -20,6 +20,7 @@ COPY --chown=app:app backend/finances ./finances
 COPY --chown=app:app backend/materials ./materials
 COPY --chown=app:app backend/notifications ./notifications
 COPY --chown=app:app backend/data_rights ./data_rights
+COPY --chown=app:app backend/measurement ./measurement
 COPY --chown=app:app backend/realtime ./realtime
 COPY --chown=app:app backend/config ./config
 COPY --chown=app:app backend/manage.py ./manage.py

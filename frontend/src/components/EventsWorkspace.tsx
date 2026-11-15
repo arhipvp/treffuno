@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, type Account } from "@/lib/api";
+import { flowForCreation, recordCreated, useMeasurementOpening, useMeasurementResult } from "@/lib/measurement";
 import type { components } from "@/lib/api-schema";
 import { eventCopy, type EventCopy } from "@/lib/events-copy";
 import type { Locale } from "@/lib/i18n";
@@ -115,14 +116,20 @@ export default function EventsWorkspace({locale,path,account,token}:{locale:Loca
   if(path.startsWith("i/")||path.startsWith("join/"))return <PublicInvitation key={path} ctx={ctx} path={path} account={account} token={token}/>;
   if(!account)return null;
   if(path==="contacts")return <Contacts ctx={ctx}/>;
-  if(path==="events/new")return <section className="account-page"><Heading title={ctx.t.create} intro={ctx.t.dateHint}/><EventEditor ctx={ctx}/></section>;
-  if(path==="events")return <Dashboard ctx={ctx}/>;
+  if(path==="events/new")return <CreateEvent ctx={ctx} account={account}/>;
+  if(path==="events")return <Dashboard ctx={ctx} account={account}/>;
   const [,id,...parts]=path.split("/"),section=parts.join("/");
-  return <EventWorkspace key={id+section} ctx={ctx} id={id} section={section}/>;
+  return <EventWorkspace key={id+section} ctx={ctx} id={id} section={section} account={account}/>;
 }
 
-function Dashboard({ctx}:{ctx:Context}) {
+function CreateEvent({ctx,account}:{ctx:Context;account:Account}) {
+  useMeasurementOpening(account,ctx.locale,"event_create",true);
+  return <section className="account-page"><Heading title={ctx.t.create} intro={ctx.t.dateHint}/><EventEditor ctx={ctx} account={account}/></section>;
+}
+
+function Dashboard({ctx,account}:{ctx:Context;account:Account}) {
   const {t,href}=ctx,events=useResource<Page<Event>>("/events"),inbox=useResource<Page<Invite>>("/me/invitations"),ops=useOperations(t);
+  useMeasurementOpening(account,ctx.locale,"events",!!events.data);
   const router=useRouter();
   return <section className="account-page"><div className="heading-actions"><Heading title={t.events} intro={t.intro}/><Link href={href("events/new")} className="button primary">{t.create}</Link></div>
     <ResourceError resource={events} t={t}/><div className="event-grid">{events.data?.items.map(e=><Link className="panel event-card" href={href("events/"+e.id)} key={e.id}><span className="status-pill">{stateName(t,e.lifecycle??"draft")}</span><h2>{e.title}</h2><p>{date(e.starts_at,e.timezone??"Europe/Berlin",ctx.locale)||t.noDate}</p><p>{e.city||t.noPlace}</p></Link>)}</div>
@@ -135,10 +142,11 @@ function Dashboard({ctx}:{ctx:Context}) {
     </article>)}</div><More resource={inbox} t={t}/><MyPreparation locale={ctx.locale}/></section>;
 }
 
-function EventEditor({ctx,event,etag,onSaved}:{ctx:Context;event?:Event;etag?:string;onSaved?:()=>void}) {
+function EventEditor({ctx,event,etag,onSaved,account}:{ctx:Context;event?:Event;etag?:string;onSaved?:()=>void;account?:Account}) {
   const {t,locale,href}=ctx,router=useRouter(),ops=useOperations(t);
   const canInfo=!event||event.allowed_actions.includes("event.info.write"),canSchedule=!event||event.allowed_actions.includes("event.schedule.write");
   const [initial]=useState(event),[baseTag,setBaseTag]=useState(etag),[latest,setLatest]=useState<{data:Event;etag:string}|null>(null);
+  const submittedFlow=useRef<string|null|undefined>(undefined);
   function local(value:string|null|undefined) {
     if(!value)return "";
     const pieces=new Intl.DateTimeFormat("sv-SE",{timeZone:initial?.timezone??"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value));
@@ -157,10 +165,16 @@ function EventEditor({ctx,event,etag,onSaved}:{ctx:Context;event?:Event;etag?:st
       }
     }
     if(initial&&Object.keys(body).length===0){ops.setSuccess(t.saved);return;}
+    if (!initial && submittedFlow.current === undefined) submittedFlow.current = await flowForCreation(account);
+    const flow = submittedFlow.current ?? null;
+    if (flow) body.measurement_flow_id = flow;
     try {
       const result=await ops.write<Event>(initial?"/events/"+initial.id:"/events",{method:initial?"PATCH":"POST",body,etag:tag});
       setLatest(null);setBaseTag(result.etag);ops.setSuccess(t.saved);
-      if(initial)onSaved?.();else router.push(href("events/"+result.data.id));
+      if(initial)onSaved?.();else {
+        recordCreated(account,result.data.id,flow,result.operationId);
+        router.push(href("events/"+result.data.id));
+      }
     }catch(error){
       if(initial&&error instanceof ApiError&&error.status===409){const current=await api<Event>("/events/"+initial.id);setLatest(current);}
       throw error;
@@ -179,13 +193,14 @@ function EventEditor({ctx,event,etag,onSaved}:{ctx:Context;event?:Event;etag?:st
   </form></div>;
 }
 
-function EventWorkspace({ctx,id,section}:{ctx:Context;id:string;section:string}) {
+function EventWorkspace({ctx,id,section,account}:{ctx:Context;id:string;section:string;account:Account}) {
   if(section.split("/")[0]==="invitation")return <AccountInvitation ctx={ctx} eventId={id}/>;
-  return <AuthorizedEvent ctx={ctx} id={id} section={section}/>;
+  return <AuthorizedEvent ctx={ctx} id={id} section={section} account={account}/>;
 }
-function AuthorizedEvent({ctx,id,section}:{ctx:Context;id:string;section:string}) {
+function AuthorizedEvent({ctx,id,section,account}:{ctx:Context;id:string;section:string;account:Account}) {
   const {t,href}=ctx,r=useResource<Event>("/events/"+id),ops=useOperations(t),[dialog,setDialog]=useState<DialogSpec|null>(null),router=useRouter();
   const e=r.data,allowed=(right:string)=>e?.allowed_actions.includes(right)??false;
+  useMeasurementResult(account,id,!!e&&!section);
   const finance=financeCopy(ctx.locale);
   const financeSection=/^(costs|balances|transfers)(?:\/|$)/.test(section);
   const financeAccess=Boolean(e?.allowed_actions.includes("finances.view")&&(e.modules.finances||["owner","coorganizer"].includes(e.my_membership.role)));

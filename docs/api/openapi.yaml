@@ -3,7 +3,7 @@ info:
   title: Treffuno API
   version: 0.7.0
   description: Implemented S01 accounts, S02 event access, S03 preparation, S04 discussions,
-    S05 finances, S06 private media and S07 notification and calendar operations.
+    S05 finances, S06 private media, S07 notifications, data rights and opt-in measurement.
     Later stages remain planned.
 paths:
   /api/v1/accounts:
@@ -13109,6 +13109,88 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/me/analytics-consent:
+    put:
+      operationId: setAnalyticsConsent
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentStatus'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/me/avatar/uploads:
     post:
       operationId: reserveAvatarUpload
@@ -14857,6 +14939,170 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/measurement/ack:
+    post:
+      operationId: ackMeasurement
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AckInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AckOutput'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/measurement/flows:
+    post:
+      operationId: createMeasurementFlow
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: header
+        name: X-CSRFToken
+        schema:
+          type: string
+        description: Same-origin CSRF token obtained from GET /api/v1/auth/csrf.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowOutput'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/v1/notifications/unsubscribe:
     post:
       operationId: unsubscribeNotifications
@@ -15164,11 +15410,78 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/v1/staff/usage:
+    get:
+      operationId: getMeasurementSummary
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usage'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
 components:
   schemas:
     Account:
       type: object
       properties:
+        analytics_consent:
+          allOf:
+          - $ref: '#/components/schemas/ConsentStatus'
+          readOnly: true
         avatar_id:
           type:
           - string
@@ -15206,6 +15519,7 @@ components:
           type: boolean
           readOnly: true
       required:
+      - analytics_consent
       - avatar_id
       - created_at
       - discoverable
@@ -15256,6 +15570,31 @@ components:
         operation_id:
           type: string
           format: uuid
+      required:
+      - ok
+    AckInputRequest:
+      type: object
+      properties:
+        scenario_id:
+          $ref: '#/components/schemas/ScenarioIdEnum'
+        phase:
+          $ref: '#/components/schemas/PhaseEnum'
+        flow_id:
+          type: string
+          format: uuid
+        operation_id:
+          type: string
+          format: uuid
+      required:
+      - flow_id
+      - operation_id
+      - phase
+      - scenario_id
+    AckOutput:
+      type: object
+      properties:
+        ok:
+          type: boolean
       required:
       - ok
     ApplyPollRequest:
@@ -15949,6 +16288,37 @@ components:
       - allowed_actions
       - items
       - next_cursor
+    ConsentInputRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        consent_version:
+          type: string
+          minLength: 1
+          maxLength: 40
+      required:
+      - consent_version
+      - enabled
+    ConsentStatus:
+      type: object
+      properties:
+        available:
+          type: boolean
+        enabled:
+          type: boolean
+        consent_version:
+          type: string
+        granted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - available
+      - consent_version
+      - enabled
+      - granted_at
     ContactCreateRequest:
       type: object
       properties:
@@ -16416,6 +16786,12 @@ components:
             maxLength: 2000
           - type: string
             maxLength: 0
+        measurement_flow_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          writeOnly: true
       required:
       - timezone
       - title
@@ -16801,6 +17177,31 @@ components:
         * `none` - none
         * `own` - own
         * `all` - all
+    FlowInputRequest:
+      type: object
+      properties:
+        scenario_id:
+          $ref: '#/components/schemas/ScenarioIdEnum'
+        page:
+          $ref: '#/components/schemas/PageEnum'
+        locale:
+          $ref: '#/components/schemas/LocaleEnum'
+      required:
+      - locale
+      - page
+      - scenario_id
+    FlowOutput:
+      type: object
+      properties:
+        flow_id:
+          type: string
+          format: uuid
+        open_operation_id:
+          type: string
+          format: uuid
+      required:
+      - flow_id
+      - open_operation_id
     FormatEnum:
       enum:
       - json
@@ -17532,6 +17933,14 @@ components:
       - id
       - revision
       - state
+    PageEnum:
+      enum:
+      - events
+      - event_create
+      type: string
+      description: |-
+        * `events` - events
+        * `event_create` - event_create
     ParentTypeEnum:
       enum:
       - task
@@ -17905,6 +18314,11 @@ components:
       required:
       - id
       - name
+    PhaseEnum:
+      enum:
+      - result_success
+      type: string
+      description: '* `result_success` - result_success'
     PhotoCreateRequest:
       type: object
       properties:
@@ -18763,6 +19177,11 @@ components:
           default: 0
       required:
       - response
+    ScenarioIdEnum:
+      enum:
+      - private_event_preparation
+      type: string
+      description: '* `private_event_preparation` - private_event_preparation'
     ScheduleChangeRequest:
       type: object
       properties:
@@ -19063,6 +19482,16 @@ components:
       required:
       - items
       - next_cursor
+    StatusEnum:
+      enum:
+      - unknown
+      - stale
+      - ok
+      type: string
+      description: |-
+        * `unknown` - unknown
+        * `stale` - stale
+        * `ok` - ok
     SuggestionList:
       type: object
       properties:
@@ -19504,6 +19933,34 @@ components:
       - context_type
       - display_name
       - mime
+    Usage:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        last_success_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        pending:
+          type: integer
+        delivered:
+          type: integer
+        expired:
+          type: integer
+        failed:
+          type: integer
+        erasures_pending:
+          type: integer
+      required:
+      - delivered
+      - erasures_pending
+      - expired
+      - failed
+      - last_success_at
+      - pending
+      - status
     VerifyRequest:
       type: object
       properties:
