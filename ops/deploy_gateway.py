@@ -87,33 +87,41 @@ def main():
     with tempfile.TemporaryDirectory(prefix=".treffuno-release-", dir=RELEASES) as staging:
         unpack(request["archive"], Path(staging), expected)
         if not target.exists():
-            shutil.copytree(staging, target)
+            Path(staging).rename(target)
+    # Load only the operations verified above against the current main tree.
+    sys.path.insert(0, str(target / "ops"))
+    from runtime import operation_lock
+    from release import apply, validate
+
     configuration = PRIVATE / "release.env"
-    original = configuration.read_text(encoding="utf-8")
-    lines = [line for line in original.splitlines()
-             if not line.startswith(("TREFFUNO_BACKEND_IMAGE=", "TREFFUNO_FRONTEND_IMAGE="))]
-    lines.extend("TREFFUNO_" + key.upper() + "_IMAGE=" + value for key, value in images.items())
-    temporary = configuration.with_suffix(".next")
-    temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    temporary.chmod(0o600)
     with tempfile.TemporaryDirectory(prefix="treffuno-registry-") as credentials:
         env = {**os.environ, "DOCKER_CONFIG":credentials}
         subprocess.run(["docker", "login", "ghcr.io", "--username", "arhipvp", "--password-stdin"],
                        input=token.encode(), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
-        subprocess.run(["python3", str(target / "ops/release.py"), "validate", str(temporary)], env=env, check=True)
-        if (PRIVATE / "release.json").exists():
-            shutil.copyfile(configuration, PRIVATE / "previous-release.env")
-        os.replace(temporary, configuration)
-        subprocess.run(["python3", str(target / "ops/release.py"), "apply", str(configuration), "--sha", sha],
-                       env=env, check=True)
-        subprocess.run(["docker", "compose", "-p", "treffuno-production", "--env-file", str(configuration),
-                        "-f", str(target / "compose.production.yaml"), "-f", str(target / "compose.preview.yaml"),
-                        "up", "-d", "--no-deps", "preview"], env=env, check=True)
-    current = Path("/opt/treffuno/current")
-    replacement = current.with_name(".current-next")
-    replacement.unlink(missing_ok=True)
-    replacement.symlink_to(target, target_is_directory=True)
-    replacement.replace(current)
+        os.environ["DOCKER_CONFIG"] = credentials
+        # Includes the env swap and current symlink: a snapshot must never resume
+        # writers with an unrelated release configuration.
+        with operation_lock(configuration):
+            original = configuration.read_text(encoding="utf-8")
+            lines = [line for line in original.splitlines()
+                     if not line.startswith(("TREFFUNO_BACKEND_IMAGE=", "TREFFUNO_FRONTEND_IMAGE="))]
+            lines.extend("TREFFUNO_" + key.upper() + "_IMAGE=" + value for key, value in images.items())
+            temporary = configuration.with_suffix(".next")
+            temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            temporary.chmod(0o600)
+            validate(temporary)
+            if (PRIVATE / "release.json").exists():
+                shutil.copyfile(configuration, PRIVATE / "previous-release.env")
+            os.replace(temporary, configuration)
+            apply(configuration, 18091, sha, locked=True)
+            subprocess.run(["docker", "compose", "-p", "treffuno-production", "--env-file", str(configuration),
+                            "-f", str(target / "compose.production.yaml"), "-f", str(target / "compose.preview.yaml"),
+                            "up", "-d", "--no-deps", "preview"], env=env, check=True)
+            current = Path("/opt/treffuno/current")
+            replacement = current.with_name(".current-next")
+            replacement.unlink(missing_ok=True)
+            replacement.symlink_to(target, target_is_directory=True)
+            replacement.replace(current)
 
 
 if __name__ == "__main__":

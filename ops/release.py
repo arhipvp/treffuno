@@ -1,6 +1,7 @@
 """Validate and deploy only immutable Treffuno runtime releases."""
 
 import argparse
+import contextlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,13 +46,13 @@ def validate(config):
     return {name:services[name]["image"] for name in IMAGE_SERVICES}
 
 
-def apply(config, port, sha, migrate=True):
+def apply(config, port, sha, migrate=True, *, locked=False):
     if not SHA.fullmatch(sha):
         raise SystemExit("A full release SHA is required")
     images = validate(config)
     state_path = Path(config).resolve().parent / "release.json"
     previous = json.loads(state_path.read_text()) if state_path.exists() else None
-    with operation_lock(config):
+    with contextlib.nullcontext() if locked else operation_lock(config):
         compose(config, "pull")
         for component, image in images.items():
             label = run(["docker", "image", "inspect", image,
