@@ -1,0 +1,8 @@
+[Unit]
+Description=Persist current Treffuno privacy ledgers
+After=docker.service
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/treffuno/current/ops/ledgers.py /srv/treffuno-secrets/release.env /srv/treffuno-secrets/journals
+TimeoutStartSec=120

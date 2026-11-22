@@ -1,4 +1,4 @@
-name: S01 to S07-T03 checks
+name: S01 to S07-T04 checks
 on:
   push:
     branches: [main, 'codex/**']
@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: treffuno-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -39,10 +39,54 @@ jobs:
           fi
           df -h /var/lib/docker
       - name: Full isolated verification
-        run: python3 ops/verify.py
+        run: |
+          python3 -m unittest discover -s ops/tests
+          python3 ops/verify.py
       - name: Failure diagnostics (no request bodies or mail contents)
         if: failure()
         run: docker compose -p treffuno-test ps -a
       - name: Stop isolated environment
         if: always()
         run: docker compose -p treffuno-test down --remove-orphans
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Authenticate private runtime registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Publish tested runtime images
+        run: python3 ops/publish_images.py
+      - name: Save immutable release manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: treffuno-release
+          path: release-manifest.json
+          retention-days: 35
+      - name: Install restricted deployment identity
+        if: vars.TREFFUNO_DEPLOY_ENABLED == '1'
+        env:
+          DEPLOY_KEY: ${{ secrets.TREFFUNO_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.TREFFUNO_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/treffuno
+          chmod 600 ~/.ssh/treffuno
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Deploy checked main into the closed VPS profile
+        if: vars.TREFFUNO_DEPLOY_ENABLED == '1'
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TREFFUNO_DEPLOY_KEY: /home/runner/.ssh/treffuno
+          TREFFUNO_DEPLOY_HOST: ${{ vars.TREFFUNO_DEPLOY_HOST }}
+        run: python3 ops/deploy_client.py

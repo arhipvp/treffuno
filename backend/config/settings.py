@@ -114,7 +114,7 @@ CELERY_BEAT_SCHEDULE = {
 CHANNEL_LAYERS = {
     "default": {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [VALKEY_URL]}}
 }
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_BACKEND = "accounts.mail_backend.EmailBackend"
 EMAIL_HOST = "mailpit" if LOCAL else os.getenv("SMTP_HOST", "")
 EMAIL_PORT = 1025 if LOCAL else int(os.getenv("SMTP_PORT", "587"))
 SMTP_SECURITY = os.getenv("SMTP_SECURITY", "starttls")
@@ -128,6 +128,12 @@ EMAIL_HOST_USER = "" if LOCAL else os.getenv("SMTP_USER", "")
 EMAIL_HOST_PASSWORD = "" if LOCAL else os.getenv("SMTP_PASSWORD", "")
 EXTERNAL_MAIL_ENABLED = not LOCAL and os.getenv("EXTERNAL_MAIL_ENABLED") == "1"
 REGISTRATION_ENABLED = LOCAL or os.getenv("REGISTRATION_ENABLED") == "1"
+CLOSED_ACCEPTANCE = not LOCAL and os.getenv("CLOSED_ACCEPTANCE") == "1"
+CLOSED_REGISTRATION_ADDRESSES = {
+    value.strip().casefold()
+    for value in os.getenv("CLOSED_REGISTRATION_ADDRESSES", "").split(",")
+    if CLOSED_ACCEPTANCE and value.strip()
+}
 if EXTERNAL_MAIL_ENABLED and (
     not all((EMAIL_HOST, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD)) or ".invalid>" in DEFAULT_FROM_EMAIL
 ):

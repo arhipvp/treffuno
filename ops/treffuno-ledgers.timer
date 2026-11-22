@@ -1,0 +1,7 @@
+[Unit]
+Description=Minute-level Treffuno privacy journal export
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=60s
+[Install]
+WantedBy=timers.target
