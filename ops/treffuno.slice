@@ -1,0 +1,9 @@
+[Unit]
+Description=Isolated resources for Treffuno
+
+[Slice]
+MemoryAccounting=yes
+CPUAccounting=yes
+MemoryHigh=2100M
+MemoryMax=2300M
+CPUQuota=200%

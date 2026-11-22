@@ -1,0 +1,43 @@
+name: treffuno-restore
+services:
+  db:
+    image: postgres:17-alpine@sha256:266d3c257594e195b309ae9d1805e54c788f1d7b375f56bf6c367aac6c917e7b
+    environment: {POSTGRES_DB: treffuno_restore, POSTGRES_USER: treffuno, POSTGRES_PASSWORD: temporary-restore-only}
+    networks: [internal]
+    healthcheck:
+      test: [CMD, pg_isready, -U, treffuno, -d, treffuno_restore]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+  valkey:
+    image: valkey/valkey:8-alpine@sha256:2602ace2be6569bc2bbb06f873776516ab9089821525be34f4305c67eb9db02a
+    networks: [internal]
+    mem_limit: 96m
+  backend:
+    image: ${TREFFUNO_BACKEND_IMAGE:?restore runtime digest required}
+    env_file: ${TREFFUNO_SECRETS_FILE:?decryption keys for the restored database required}
+    environment:
+      APP_ENV: production
+      POSTGRES_HOST: db
+      POSTGRES_DB: treffuno_restore
+      POSTGRES_USER: treffuno
+      POSTGRES_PASSWORD: temporary-restore-only
+      VALKEY_URL: redis://valkey:6379/0
+      CELERY_RESULT_BACKEND: redis://valkey:6379/1
+      EXTERNAL_MAIL_ENABLED: "0"
+      REGISTRATION_ENABLED: "0"
+      ANALYTICS_ENABLED: "0"
+      ANALYTICS_ENDPOINT: ""
+      ANALYTICS_INGEST_KEY: ""
+      PRIVATE_STORAGE_ROOT: /media/private
+      EXPORT_ROOT: /media/private/exports
+    volumes:
+      - ${TREFFUNO_RESTORE_MEDIA:?isolated restored media directory required}:/media/private
+      - ${TREFFUNO_RESTORE_LEDGERS:?current independent ledgers required}:/ledgers:ro
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 512m
+networks:
+  internal: {internal: true}

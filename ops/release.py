@@ -1,30 +1,27 @@
-"""Start an immutable Treffuno production release on the configured Linux VPS."""
+"""Validate and deploy only immutable Treffuno runtime releases."""
 
 import argparse
 import json
-import re
-import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import urlopen
 
-ROOT = Path(__file__).resolve().parents[1]
-DIGEST = re.compile(r"^[^\s@]+@sha256:[0-9a-f]{64}$")
+from runtime import DIGEST, SHA, compose, model, operation_lock, receipt, run
+
 IMAGE_SERVICES = ("backend", "frontend")
-
-
-def run(args, **kwargs):
-    return subprocess.run(args, cwd=ROOT, check=True, **kwargs)
+UTC = timezone.utc
 
 
 def writer_args(config):
-    return ["docker", "compose", "-p", "treffuno-production",
-            "--env-file", str(config.resolve()), "-f", str(ROOT / "compose.production.yaml")]
+    from runtime import ROOT
+
+    return ["docker", "compose", "-p", "treffuno-production", "--env-file", str(Path(config).resolve()),
+            "-f", str(ROOT / "compose.production.yaml")]
 
 
 def validate(config):
-    rendered = run([*writer_args(config), "config", "--format", "json"], capture_output=True, text=True)
-    model = json.loads(rendered.stdout)
-    services = model["services"]
+    values = model(config)
+    services = values["services"]
     for name in IMAGE_SERVICES:
         if not DIGEST.fullmatch(services[name]["image"]):
             raise SystemExit(f"{name} requires a repository image digest")
@@ -33,9 +30,11 @@ def validate(config):
             if name != "gateway" or port.get("host_ip") != "127.0.0.1":
                 raise SystemExit("Unexpected published port")
         if service.get("build") or name == "mailpit":
-            raise SystemExit("Production must use runtime images and private mail configuration")
+            raise SystemExit("Production must use runtime images and a configured SMTP relay")
+    backend_env = services["backend"]["environment"]
     frontend = services["frontend"]
-    if frontend["environment"].get("TREFFUNO_PUBLICATION") == "1":
+    opening = backend_env.get("REGISTRATION_ENABLED") == "1"
+    if opening or frontend["environment"].get("TREFFUNO_PUBLICATION") == "1":
         mount = next(item for item in frontend["volumes"] if item["target"] == "/run/treffuno-legal")
         documents = Path(mount["source"])
         for locale in ("de", "en"):
@@ -46,22 +45,37 @@ def validate(config):
     return {name:services[name]["image"] for name in IMAGE_SERVICES}
 
 
-def apply(config, port):
+def apply(config, port, sha, migrate=True):
+    if not SHA.fullmatch(sha):
+        raise SystemExit("A full release SHA is required")
     images = validate(config)
-    dc = writer_args(config)
-    run([*dc, "pull"])
-    run([*dc, "up", "-d", "--wait", "db", "valkey"])
-    run([*dc, "run", "--rm", "--no-deps", "backend", "uv", "run", "--no-sync",
-         "python", "manage.py", "check", "--deploy", "--fail-level", "ERROR"])
-    run([*dc, "run", "--rm", "--no-deps", "backend", "uv", "run", "--no-sync",
-         "python", "manage.py", "migrate", "--noinput"])
-    run([*dc, "up", "-d", "--wait"])
-    run([*dc, "up", "-d", "--no-deps", "--force-recreate", "--wait", "gateway"])
-    with urlopen(f"http://127.0.0.1:{port}/health/ready/", timeout=8) as response:
-        if response.status != 200:
-            raise SystemExit("Treffuno gateway failed readiness")
-    for name, image in images.items():
-        print(f"{name}: {image}")
+    state_path = Path(config).resolve().parent / "release.json"
+    previous = json.loads(state_path.read_text()) if state_path.exists() else None
+    with operation_lock(config):
+        compose(config, "pull")
+        for component, image in images.items():
+            label = run(["docker", "image", "inspect", image,
+                         "--format", '{{index .Config.Labels "org.opencontainers.image.revision"}}'],
+                        capture_output=True, text=True).stdout.strip()
+            if label != sha:
+                raise SystemExit(f"Runtime revision mismatch for {component}")
+        compose(config, "up", "-d", "--wait", "db", "valkey")
+        compose(config, "run", "--rm", "--no-deps", "backend", "uv", "run", "--no-sync",
+                "python", "manage.py", "check", "--deploy", "--fail-level", "ERROR")
+        if migrate:
+            compose(config, "run", "--rm", "--no-deps", "backend", "uv", "run", "--no-sync",
+                    "python", "manage.py", "migrate", "--noinput")
+        compose(config, "up", "-d", "--wait")
+        compose(config, "up", "-d", "--no-deps", "--force-recreate", "--wait", "gateway")
+        with urlopen(f"http://127.0.0.1:{port}/health/ready/", timeout=8) as response:
+            if response.status != 200:
+                raise SystemExit("Treffuno gateway failed readiness")
+        if previous:
+            receipt(config, "previous-release", previous)
+        result = {"sha":sha, "images":images, "verified_at":datetime.now(UTC).isoformat(),
+                  "migration_applied":migrate}
+        receipt(config, "release", result)
+        print(json.dumps(result))
 
 
 if __name__ == "__main__":
@@ -69,9 +83,13 @@ if __name__ == "__main__":
     parser.add_argument("command", choices=("validate", "apply"))
     parser.add_argument("configuration", type=Path)
     parser.add_argument("--port", type=int, default=18091)
+    parser.add_argument("--sha")
+    parser.add_argument("--skip-migration", action="store_true")
     args = parser.parse_args()
     if args.command == "validate":
         validate(args.configuration)
         print("Production Compose configuration validated.")
+    elif not args.sha:
+        parser.error("--sha is required for a release")
     else:
-        apply(args.configuration, args.port)
+        apply(args.configuration, args.port, args.sha, migrate=not args.skip_migration)
