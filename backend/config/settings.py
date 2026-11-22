@@ -114,7 +114,7 @@ CELERY_BEAT_SCHEDULE = {
 CHANNEL_LAYERS = {
     "default": {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [VALKEY_URL]}}
 }
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_BACKEND = "accounts.mail_backend.EmailBackend"
 EMAIL_HOST = "mailpit" if LOCAL else os.getenv("SMTP_HOST", "")
 EMAIL_PORT = 1025 if LOCAL else int(os.getenv("SMTP_PORT", "587"))
 SMTP_SECURITY = os.getenv("SMTP_SECURITY", "starttls")
