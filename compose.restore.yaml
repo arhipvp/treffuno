@@ -19,6 +19,7 @@ services:
     env_file: ${TREFFUNO_SECRETS_FILE:?decryption keys for the restored database required}
     environment:
       APP_ENV: production
+      PUBLIC_ORIGIN: https://treffuno.de
       POSTGRES_HOST: db
       POSTGRES_DB: treffuno_restore
       POSTGRES_USER: treffuno
