@@ -35,9 +35,12 @@ def switch(configuration, direction, schema_compatible):
             raise ValueError("The retained deployment files are unavailable")
         runtime.ROOT = target
         source = private / (name + ".env")
-        if release.validate(source) != desired["images"]:
+        images, data_profile = release.resolve_configuration(source)
+        if images != desired["images"] or data_profile != desired.get("data_profile", "closed"):
             raise ValueError("Retained configuration does not match its receipt")
         current = json.loads((private / "release.json").read_text())
+        if data_profile != current.get("data_profile", "closed"):
+            raise ValueError("Image rollback must keep the active data profile")
         changed = current["sha"] != sha or current["images"] != desired["images"]
         original = configuration.read_text(encoding="utf-8")
         if direction == "previous" and changed:

@@ -11,6 +11,8 @@ import runtime
 from runtime import DIGEST, SHA, compose, model, operation_lock, receipt, run
 
 IMAGE_SERVICES = ("backend", "frontend")
+DATA_VOLUMES = ("postgres-data", "valkey-data", "media-quarantine", "media-ready",
+                "media-derivatives", "exports")
 UTC = timezone.utc
 
 
@@ -21,7 +23,7 @@ def writer_args(config):
             "-f", str(ROOT / "compose.production.yaml")]
 
 
-def validate(config):
+def resolve_configuration(config):
     values = model(config)
     services = values["services"]
     for name in IMAGE_SERVICES:
@@ -35,25 +37,41 @@ def validate(config):
             raise SystemExit("Production must use runtime images and a configured SMTP relay")
     backend_env = services["backend"]["environment"]
     frontend = services["frontend"]
-    opening = backend_env.get("REGISTRATION_ENABLED") == "1"
-    if opening or frontend["environment"].get("TREFFUNO_PUBLICATION") == "1":
+    opening = (backend_env.get("REGISTRATION_ENABLED") == "1"
+               or frontend["environment"].get("TREFFUNO_PUBLICATION") == "1")
+    volume_names = tuple(values["volumes"][name]["name"] for name in DATA_VOLUMES)
+    data_profile = next((profile for profile, suffix in (("closed", ""), ("live", "-live"))
+                         if volume_names == tuple(f"treffuno-production{suffix}_{name}" for name in DATA_VOLUMES)),
+                        None)
+    if data_profile is None:
+        raise SystemExit("Treffuno data volumes must all belong to the same supported profile")
+    if opening:
+        if data_profile != "live" or backend_env.get("CLOSED_ACCEPTANCE") == "1":
+            raise SystemExit("Public access requires the live data profile and closed acceptance disabled")
         mount = next(item for item in frontend["volumes"] if item["target"] == "/run/treffuno-legal")
         documents = Path(mount["source"])
         for locale in ("de", "en"):
             for name in ("legal", "privacy"):
                 document = documents / f"{locale}-{name}.txt"
-                if not document.is_file() or not document.read_text(encoding="utf-8").strip():
+                content = document.read_text(encoding="utf-8").strip() if document.is_file() else ""
+                if not content or content.upper().startswith(("DRAFT", "ENTWURF")):
                     raise SystemExit(f"Approved document missing: {document.name}")
-    return {name:services[name]["image"] for name in IMAGE_SERVICES}
+    return {name:services[name]["image"] for name in IMAGE_SERVICES}, data_profile
+
+
+def validate(config):
+    return resolve_configuration(config)[0]
 
 
 def apply(config, port, sha, migrate=True, *, locked=False, cached=False):
     if not SHA.fullmatch(sha):
         raise SystemExit("A full release SHA is required")
-    images = validate(config)
-    state_path = Path(config).resolve().parent / "release.json"
-    previous = json.loads(state_path.read_text()) if state_path.exists() else None
     with contextlib.nullcontext() if locked else operation_lock(config):
+        images, data_profile = resolve_configuration(config)
+        state_path = Path(config).resolve().parent / "release.json"
+        previous = json.loads(state_path.read_text()) if state_path.exists() else None
+        if previous and previous.get("data_profile", "closed") == "live" and data_profile != "live":
+            raise SystemExit("An active live release cannot switch back to the closed data profile")
         if not cached:
             compose(config, "pull")
         for component, image in images.items():
@@ -73,10 +91,12 @@ def apply(config, port, sha, migrate=True, *, locked=False, cached=False):
         with urlopen(f"http://127.0.0.1:{port}/health/ready/", timeout=8) as response:
             if response.status != 200:
                 raise SystemExit("Treffuno gateway failed readiness")
-        if previous and (previous["sha"] != sha or previous["images"] != images):
+        if previous and (previous["sha"] != sha or previous["images"] != images
+                         or previous.get("data_profile", "closed") != data_profile):
             receipt(config, "previous-release", previous)
         result = {"sha":sha, "images":images, "verified_at":datetime.now(UTC).isoformat(),
-                  "migration_applied":migrate, "deployment_directory":str(runtime.ROOT)}
+                  "migration_applied":migrate, "deployment_directory":str(runtime.ROOT),
+                  "data_profile": data_profile}
         receipt(config, "release", result)
         print(json.dumps(result))
 
