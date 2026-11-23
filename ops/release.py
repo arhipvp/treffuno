@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import urlopen
 
+import runtime
 from runtime import DIGEST, SHA, compose, model, operation_lock, receipt, run
 
 IMAGE_SERVICES = ("backend", "frontend")
@@ -46,14 +47,15 @@ def validate(config):
     return {name:services[name]["image"] for name in IMAGE_SERVICES}
 
 
-def apply(config, port, sha, migrate=True, *, locked=False):
+def apply(config, port, sha, migrate=True, *, locked=False, cached=False):
     if not SHA.fullmatch(sha):
         raise SystemExit("A full release SHA is required")
     images = validate(config)
     state_path = Path(config).resolve().parent / "release.json"
     previous = json.loads(state_path.read_text()) if state_path.exists() else None
     with contextlib.nullcontext() if locked else operation_lock(config):
-        compose(config, "pull")
+        if not cached:
+            compose(config, "pull")
         for component, image in images.items():
             label = run(["docker", "image", "inspect", image,
                          "--format", '{{index .Config.Labels "org.opencontainers.image.revision"}}'],
@@ -71,10 +73,10 @@ def apply(config, port, sha, migrate=True, *, locked=False):
         with urlopen(f"http://127.0.0.1:{port}/health/ready/", timeout=8) as response:
             if response.status != 200:
                 raise SystemExit("Treffuno gateway failed readiness")
-        if previous:
+        if previous and (previous["sha"] != sha or previous["images"] != images):
             receipt(config, "previous-release", previous)
         result = {"sha":sha, "images":images, "verified_at":datetime.now(UTC).isoformat(),
-                  "migration_applied":migrate}
+                  "migration_applied":migrate, "deployment_directory":str(runtime.ROOT)}
         receipt(config, "release", result)
         print(json.dumps(result))
 
@@ -86,6 +88,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=18091)
     parser.add_argument("--sha")
     parser.add_argument("--skip-migration", action="store_true")
+    parser.add_argument("--cached", action="store_true", help="Use locally retained immutable images without registry access")
     args = parser.parse_args()
     if args.command == "validate":
         validate(args.configuration)
@@ -93,4 +96,4 @@ if __name__ == "__main__":
     elif not args.sha:
         parser.error("--sha is required for a release")
     else:
-        apply(args.configuration, args.port, args.sha, migrate=not args.skip_migration)
+        apply(args.configuration, args.port, args.sha, migrate=not args.skip_migration, cached=args.cached)

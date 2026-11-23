@@ -144,12 +144,14 @@ services:
       backend: {condition: service_healthy}
       frontend: {condition: service_started}
     networks:
+      loopback:
       internal:
       ingress:
         aliases: [treffuno-gateway]
     restart: unless-stopped
     cgroup_parent: ${TREFFUNO_CGROUP_PARENT:-treffuno.slice}
 networks:
+  loopback: {}
   internal: {internal: true}
   outbound: {}
   ingress: {external: true, name: treffuno-ingress}

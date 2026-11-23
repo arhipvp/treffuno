@@ -53,6 +53,7 @@ jobs:
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    environment: treffuno-closed
     permissions:
       contents: read
       packages: write
@@ -73,6 +74,7 @@ jobs:
           name: treffuno-release
           path: release-manifest.json
           retention-days: 35
+          overwrite: true
       - name: Install restricted deployment identity
         if: vars.TREFFUNO_DEPLOY_ENABLED == '1'
         env:
