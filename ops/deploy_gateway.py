@@ -11,8 +11,10 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 PRIVATE = Path("/srv/treffuno-secrets")
 RELEASES = Path("/opt/treffuno/releases")
@@ -51,6 +53,46 @@ def github(path, token):
         return json.load(response)
 
 
+def verify_manifest(raw, sha, images):
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        entries = archive.infolist()
+        if len(entries) != 1 or entries[0].filename != "release-manifest.json" or entries[0].file_size > 8192:
+            raise ValueError("Unexpected CI manifest archive")
+        value = json.loads(archive.read(entries[0]))
+    if value != {"sha":sha, "images":images}:
+        raise ValueError("Runtime images differ from the checked CI artifact")
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def verify_artifact(run_id, token, sha, images):
+    artifacts = github("actions/runs/" + run_id + "/artifacts", token)["artifacts"]
+    entries = [row for row in artifacts if row["name"] == "treffuno-release" and not row["expired"]]
+    if len(entries) != 1:
+        raise ValueError("The checked CI release artifact is missing")
+    request = Request("https://api.github.com/repos/arhipvp/treffuno/actions/artifacts/" + str(entries[0]["id"]) + "/zip",
+                      headers={"Authorization":"Bearer " + token, "Accept":"application/vnd.github+json"})
+    try:
+        response = build_opener(NoRedirect()).open(request, timeout=15)
+    except HTTPError as error:
+        if error.code != 302:
+            raise
+        location = error.headers.get("Location", "")
+        error.close()
+        if not location.startswith("https://"):
+            raise ValueError("Unexpected artifact download location")
+        # Do not forward the repository credential to the signed blob URL.
+        response = urlopen(location, timeout=15)
+    with response:
+        raw = response.read(65537)
+    if len(raw) > 65536:
+        raise ValueError("The release manifest archive is too large")
+    verify_manifest(raw, sha, images)
+
+
 def main():
     if os.environ.get("SSH_ORIGINAL_COMMAND", "") not in ("", "release"):
         raise SystemExit("Only the Treffuno release protocol is accepted")
@@ -78,6 +120,7 @@ def main():
         match = IMAGE.fullmatch(image)
         if not match or match[1] != component:
             raise SystemExit("Unexpected runtime repository")
+    verify_artifact(run_id, token, sha, images)
     RELEASES.mkdir(parents=True, exist_ok=True)
     tree = github("git/trees/" + sha + "?recursive=1", token)
     if tree.get("truncated"):
@@ -110,7 +153,9 @@ def main():
             temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
             temporary.chmod(0o600)
             validate(temporary)
-            if (PRIVATE / "release.json").exists():
+            previous = PRIVATE / "release.json"
+            old = json.loads(previous.read_text()) if previous.exists() else None
+            if old and (old["sha"] != sha or old["images"] != images):
                 shutil.copyfile(configuration, PRIVATE / "previous-release.env")
             os.replace(temporary, configuration)
             apply(configuration, 18091, sha, locked=True)

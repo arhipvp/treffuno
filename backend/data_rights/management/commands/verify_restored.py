@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from accounts.models import Account
 from data_rights.deletion import purge_account
+from data_rights.integrity import financial_integrity
 from data_rights.models import DeletionRequest
 from events.models import Event
 from events.tasks import maintain_events
@@ -44,6 +45,8 @@ class Command(BaseCommand):
             path = blob(attachment, "ready")
             if not path.is_file():
                 raise CommandError("A ready restored attachment is missing.")
+            if attachment.is_image and not blob(attachment, "derivatives").is_file():
+                raise CommandError("A restored image derivative is missing.")
             with path.open("rb") as stream:
                 files.append(hashlib.file_digest(stream, "sha256").hexdigest())
         result = {
@@ -53,5 +56,6 @@ class Command(BaseCommand):
             "media_hash": hashlib.sha256("".join(files).encode()).hexdigest(),
             "balances_conserved": True,
             "due_erasures_complete": True,
+            **financial_integrity(),
         }
         self.stdout.write(json.dumps(result))

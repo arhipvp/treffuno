@@ -63,7 +63,7 @@ services:
       retries: 30
   worker:
     <<: *app
-    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --concurrency, "1", -Q, celery]
+    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --pool, solo, --concurrency, "1", -Q, celery]
     depends_on: {backend: {condition: service_healthy}}
     networks: [internal, outbound]
   scheduler:
@@ -72,7 +72,7 @@ services:
     depends_on: {backend: {condition: service_healthy}}
   realtime:
     <<: *app
-    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --concurrency, "1", -Q, realtime]
+    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --pool, solo, --concurrency, "1", -Q, realtime]
     depends_on: {backend: {condition: service_healthy}}
   media:
     <<: *app
@@ -85,7 +85,7 @@ services:
     depends_on: {backend: {condition: service_healthy}}
   notifications:
     <<: *app
-    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --concurrency, "1", -Q, notifications]
+    command: [uv, run, --no-sync, celery, -A, config, worker, --loglevel, WARNING, --pool, solo, --concurrency, "1", -Q, notifications]
     depends_on: {backend: {condition: service_healthy}}
     networks: [internal, outbound]
   measurement:
@@ -144,12 +144,14 @@ services:
       backend: {condition: service_healthy}
       frontend: {condition: service_started}
     networks:
+      loopback:
       internal:
       ingress:
         aliases: [treffuno-gateway]
     restart: unless-stopped
     cgroup_parent: ${TREFFUNO_CGROUP_PARENT:-treffuno.slice}
 networks:
+  loopback: {}
   internal: {internal: true}
   outbound: {}
   ingress: {external: true, name: treffuno-ingress}

@@ -7,5 +7,5 @@ services:
       - ./ops/nginx.preview.conf:/etc/nginx/conf.d/default.conf:ro
       - ${TREFFUNO_TLS_DIR:?private preview TLS directory required}:/run/treffuno-tls:ro
     depends_on: {gateway: {condition: service_started}}
-    networks: [internal]
+    networks: [internal, loopback]
     restart: unless-stopped

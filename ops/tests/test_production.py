@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import hashlib
 import io
 import json
@@ -6,7 +7,9 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -17,6 +20,36 @@ import runtime
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_cached_reapply_preserves_the_distinct_previous_release_without_registry_access(self):
+        sha = "a" * 40
+        images = {"backend":"backend@sha256:" + "b" * 64, "frontend":"frontend@sha256:" + "c" * 64}
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "release.env"
+            path.write_text("CLOSED=1\n")
+            old = {"sha":"d" * 40, "images":images}
+            runtime.write_json(path.parent / "previous-release.json", old)
+            runtime.write_json(path.parent / "release.json", {"sha":sha, "images":images})
+            with patch.object(release, "validate", return_value=images), \
+                 patch.object(release, "compose") as compose, \
+                 patch.object(release, "run", return_value=SimpleNamespace(stdout=sha)), \
+                 patch.object(release, "urlopen", return_value=contextlib.nullcontext(SimpleNamespace(status=200))):
+                release.apply(path, 18091, sha, migrate=False, cached=True, locked=True)
+            self.assertFalse(any(call.args[1] == "pull" for call in compose.call_args_list))
+            self.assertFalse(any("migrate" in call.args for call in compose.call_args_list))
+            self.assertEqual(json.loads((path.parent / "previous-release.json").read_text()), old)
+
+    def test_runtime_digests_must_match_the_same_ci_artifact(self):
+        sha = "a" * 40
+        images = {"backend":"ghcr.io/arhipvp/treffuno-backend@sha256:" + "b" * 64}
+        raw = io.BytesIO()
+        with zipfile.ZipFile(raw, "w") as archive:
+            archive.writestr("release-manifest.json", json.dumps({"sha":sha,"images":images}))
+        deploy_gateway.verify_manifest(raw.getvalue(), sha, images)
+        with self.assertRaises(ValueError):
+            deploy_gateway.verify_manifest(raw.getvalue(), "c" * 40, images)
+        with self.assertRaises(ValueError):
+            deploy_gateway.verify_manifest(raw.getvalue(), sha, {"backend":"forged-digest"})
+
     def fixture(self, directory, registration="0", publication="0"):
         image = "ghcr.io/arhipvp/treffuno-backend@sha256:" + "a" * 64
         return {"services":{
