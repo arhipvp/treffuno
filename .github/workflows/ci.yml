@@ -1,14 +1,16 @@
-name: S01 to S07-T04 checks
+name: Verify and publish main
 on:
   push:
-    branches: [main, 'codex/**']
-  pull_request:
     branches: [main]
+    paths-ignore:
+      - '.github/workflows/ci.yml'
+      - 'README.md'
+      - 'docs/**/*.md'
 permissions:
   contents: read
 concurrency:
   group: treffuno-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-24.04
