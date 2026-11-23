@@ -29,7 +29,7 @@ class ReleaseTests(unittest.TestCase):
             old = {"sha":"d" * 40, "images":images}
             runtime.write_json(path.parent / "previous-release.json", old)
             runtime.write_json(path.parent / "release.json", {"sha":sha, "images":images})
-            with patch.object(release, "validate", return_value=images), \
+            with patch.object(release, "resolve_configuration", return_value=(images, "closed")), \
                  patch.object(release, "compose") as compose, \
                  patch.object(release, "run", return_value=SimpleNamespace(stdout=sha)), \
                  patch.object(release, "urlopen", return_value=contextlib.nullcontext(SimpleNamespace(status=200))):
@@ -50,26 +50,55 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             deploy_gateway.verify_manifest(raw.getvalue(), sha, {"backend":"forged-digest"})
 
-    def fixture(self, directory, registration="0", publication="0"):
+    def fixture(self, directory, registration="0", publication="0", profile="closed"):
         image = "ghcr.io/arhipvp/treffuno-backend@sha256:" + "a" * 64
+        suffix = "-live" if profile == "live" else ""
         return {"services":{
             "backend":{"image":image, "environment":{"REGISTRATION_ENABLED":registration}},
             "frontend":{"image":image.replace("-backend@", "-frontend@"),
                         "environment":{"TREFFUNO_PUBLICATION":publication},
                         "volumes":[{"target":"/run/treffuno-legal", "source":str(directory)}]},
             "gateway":{"ports":[{"host_ip":"127.0.0.1"}]},
-        }}
+        }, "volumes":{name:{"name":f"treffuno-production{suffix}_{name}"} for name in release.DATA_VOLUMES}}
 
     def test_open_registration_requires_approved_texts_even_without_indexing(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
-            with patch.object(release, "model", return_value=self.fixture(directory, registration="1")):
-                with self.assertRaises(SystemExit):
+            with patch.object(release, "model", return_value=self.fixture(directory, registration="1", profile="live")):
+                with self.assertRaisesRegex(SystemExit, "Approved document missing"):
                     release.validate(directory / "release.env")
                 for locale in ("de", "en"):
                     for route in ("legal", "privacy"):
                         (directory / f"{locale}-{route}.txt").write_text("Approved test content")
                 self.assertEqual(set(release.validate(directory / "release.env")), {"backend","frontend"})
+                (directory / "en-privacy.txt").write_text("DRAFT - DO NOT PUBLISH")
+                with self.assertRaisesRegex(SystemExit, "Approved document missing: en-privacy.txt"):
+                    release.validate(directory / "release.env")
+
+    def test_publication_and_registration_reject_closed_or_mixed_data_volumes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            for flag in ("registration", "publication"):
+                model = self.fixture(directory, **{flag:"1"})
+                with patch.object(release, "model", return_value=model):
+                    with self.assertRaisesRegex(SystemExit, "live data profile"):
+                        release.validate("unused")
+            model = self.fixture(directory, profile="live")
+            model["volumes"]["postgres-data"]["name"] = "treffuno-production_postgres-data"
+            with patch.object(release, "model", return_value=model):
+                with self.assertRaisesRegex(SystemExit, "same supported profile"):
+                    release.validate("unused")
+
+    def test_active_live_release_rejects_closed_profile_before_any_docker_action(self):
+        sha = "a" * 40
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            runtime.write_json(directory / "release.json", {"sha":sha, "images":{}, "data_profile":"live"})
+            with patch.object(release, "model", return_value=self.fixture(directory)), \
+                 patch.object(release, "compose") as compose:
+                with self.assertRaisesRegex(SystemExit, "cannot switch back"):
+                    release.apply(directory / "release.env", 18091, sha, locked=True)
+                compose.assert_not_called()
 
     def test_reject_published_database_ports_and_tag_only_images(self):
         with tempfile.TemporaryDirectory() as temporary:
